@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>世界文化參考地圖</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<style>
+:root{--cream:#f1f0dc;--sage:#7fa67c;--blue:#a3c0c9;--ink:#2d3328;--sun:#e9ee8f}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;background:#e7e7e0;color:var(--ink);font:14px/1.7 ui-monospace,"Noto Sans Mono","Noto Sans TC",monospace}
+#map{position:fixed;inset:0}
+.box{position:fixed;z-index:2;background:var(--cream);border-radius:12px;padding:8px;box-shadow:0 3px 14px #2d332833}
+input,select,button{font:inherit;color:var(--ink);background:transparent;border:1px solid #cfceb4;border-radius:8px;padding:4px 10px}
+button{cursor:pointer}button.on{background:#c9d0a4}
+#bar{top:12px;left:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 190px)}
+#legend{top:12px;right:12px;display:flex;flex-direction:column;max-height:70vh;overflow:auto}
+#legend button{border:0;text-align:left;padding:2px 10px}
+#legend i{display:inline-block;width:8px;height:8px;border-radius:8px;margin-right:8px}
+#card{left:12px;bottom:28px;width:min(440px,calc(100% - 24px));display:flex;gap:12px;padding:12px}
+#card>img{width:120px;height:150px;object-fit:cover;border-radius:8px}
+h2,h3{margin:0 0 6px;font-family:"Noto Serif TC",serif}
+.tag{display:inline-block;background:#dcdcb8;border-radius:4px;padding:0 6px;margin:4px 4px 0 0;font-size:12px}
+#more{right:64px;bottom:40px;padding:14px 24px;font:700 18px/1.4 "Noto Sans TC",sans-serif;background:#2f4a32;color:#fff;border:3px solid var(--sun);box-shadow:0 4px 16px #0006}
+#more:hover{background:#1f3522}#more:focus-visible{outline:3px solid #fff}
+#drawer{top:12px;right:12px;bottom:12px;width:min(460px,calc(100% - 24px));overflow:auto;z-index:3;padding:16px}
+#drawer[hidden]{display:none}
+#drawer{padding-top:0}
+#close{position:sticky;top:0;z-index:5;display:block;margin:0 0 8px -4px;top:10px;padding:6px 16px;background:var(--cream);font-weight:700;box-shadow:0 3px 12px #0004}
+#close::before{content:"✕ "}
+#drawer::before{content:"";display:block;height:12px}
+#bar{align-items:center;max-width:calc(100% - 210px)}
+.sbox{display:inline-flex;gap:6px;align-items:center;padding:3px;border-radius:10px;background:color-mix(in srgb,#3f6a45 14%,var(--cream))}
+#bar .menu{--c:#5a6b55}
+#bar .menu::after{content:"▾";margin-left:6px;opacity:.6}
+#bar #help{--c:#8a6d3b}
+.pop{position:fixed;z-index:7;max-width:min(340px,92vw);padding:12px 14px}
+.pop[hidden]{display:none}
+.pop h4{margin:0 0 2px;font-size:15px}
+.pop p{margin:0 0 10px;font-size:13px;opacity:.75;line-height:1.5}
+.pop .slot{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pop button,.pop select{background:color-mix(in srgb,var(--c,#5a6b55) 22%,var(--cream));border:2px solid var(--c,#5a6b55);border-radius:8px;padding:5px 10px}
+.pop button.on{background:var(--c,#5a6b55);color:#fff}
+.pop #am{--c:#d9a62e}.pop #pm{--c:#34407a}.pop #dn{--c:#56616f}.pop #dark{--c:#7a6fb0}
+.pop #art,.pop #satb,.pop #spin{--c:#3d7891}
+.pop #am.on{color:#231b00}
+#lang{width:100%;padding:7px 10px}
+#lgst{width:100%;font-size:13px;opacity:.75;min-height:18px;margin-top:6px}
+#bar .menu.live::before{filter:none}
+#bar .menu.live{background:var(--c);color:#fff}
+#bar button{background:color-mix(in srgb,var(--c) 24%,var(--cream));border:2px solid var(--c)}
+#bar button.on{background:var(--c);color:#fff}
+#bar button:focus{outline:none}#bar button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+#bar #go{--c:#3f6a45}#bar #art,#bar #satb,#bar #spin{--c:#3d7891}
+#bar #dice,#bar #favs{--c:#b5603c}#bar #dark{--c:#7a6fb0}
+#bar #dn{--c:#56616f}#bar #am{--c:#d9a62e}#bar #pm{--c:#34407a}
+#bar #am.on{color:#231b00}
+article{border-top:1px solid #cfceb4;padding:10px 0}article img{width:100%;max-height:320px;object-fit:contain}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}.grid img{width:100%;height:140px;object-fit:cover;border-radius:8px}
+a{color:#3f6a45}
+.pin{cursor:pointer;line-height:0;filter:drop-shadow(0 3px 3px #0005)}.pin.main{z-index:2}
+textarea{width:100%;min-height:70px;font:inherit;background:#fff8;border:1px solid #cfceb4;border-radius:8px;padding:6px}
+#save{margin-top:6px}
+.maplibregl-popup-content{background:var(--cream);width:220px;border-radius:10px}.maplibregl-popup-content img{width:100%;height:110px;object-fit:cover}
+@media(max-width:700px){#card>img{display:none}#card{right:12px;bottom:80px}#legend{top:auto;bottom:240px}#bar{max-width:calc(100% - 24px)}}
+</style><style>
+#bar button::before,.pop button::before{content:"";display:inline-block;width:17px;height:17px;margin-right:5px;vertical-align:-3px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+#bar button:not([class*="mb-"]):not(.menu):not(#go):not(#dice):not(#favs):not(#help)::before{display:none}
+#go{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%227%22/%3E%3Cpath%20d%3D%22M20%2020l-4-4%22/%3E%3C/svg%3E")}
+#art{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020l1-4L16%205l3%203L8%2019zM14%207l3%203%22/%3E%3C/svg%3E")}
+#satb{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2012l4-4%204%204-4%204zM4%208l4-4%202%202-4%204zM14%2018l4-4%202%202-4%204zM4%2015a5%205%200%200%200%205%205%22/%3E%3C/svg%3E")}
+#spin{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2012a8%208%200%201%201-3-6.2M17%202v4h-4%22/%3E%3C/svg%3E")}
+#dice{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2218%22%20height%3D%2218%22%20rx%3D%224%22/%3E%3Cpath%20d%3D%22M8%208h.01M16%208h.01M12%2012h.01M8%2016h.01M16%2016h.01%22/%3E%3C/svg%3E")}
+#favs{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h12v18l-6-4-6%204zM12%207v5M9.500%209.500h5%22/%3E%3C/svg%3E")}
+#dark{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2014A8%208%200%201%201%2010%204a7%207%200%200%200%2010%2010z%22/%3E%3C/svg%3E")}
+#dn{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%203a9%209%200%200%201%200%2018z%22%20fill%3D%22black%22/%3E%3C/svg%3E")}
+#am{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2019h18M7%2019a5%205%200%200%201%2010%200M12%2010V3M9%206l3-3%203%203M3%2013l3%201M21%2013l-3%201%22/%3E%3C/svg%3E")}
+#pm{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M17%2015A7%207%200%201%201%209%205a7%207%200%200%200%208%2010zM18%203v6M15%206h6%22/%3E%3C/svg%3E")}
+body.dark #dark{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M12%202v3M12%2019v3M2%2012h3M19%2012h3M5%205l2%202M17%2017l2%202M19%205l-2%202M7%2017l-2%202%22/%3E%3C/svg%3E")}
+</style>
+<style>
+#mb-view{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206l6-3%206%203%206-3v15l-6%203-6-3-6%203zM9%203v15M15%206v15%22/%3E%3C/svg%3E")}
+#mb-time{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22/%3E%3C/svg%3E")}
+#mb-role{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%228%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M4%2021c1-5%204-7%208-7s7%202%208%207%22/%3E%3C/svg%3E")}
+#mb-lang{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M3%2012h18M12%203a15%2015%200%200%201%200%2018a15%2015%200%200%201%200-18%22/%3E%3C/svg%3E")}
+#help{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M9.500%209.500a2.500%202.500%200%201%201%203%202.400V14M12%2017h.01%22/%3E%3C/svg%3E")}
+#tour button{white-space:nowrap}
+#tour .tip{width:min(360px,90vw)}
+.pop .slot{row-gap:8px}
+</style>
+<style>#mb-snd{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%2018V5l11-2v13%22/%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2218%22%20r%3D%223%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2216%22%20r%3D%223%22/%3E%3C/svg%3E")}
+[data-snd="music"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%2018V5l11-2v13%22/%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2218%22%20r%3D%223%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2216%22%20r%3D%223%22/%3E%3C/svg%3E")}
+[data-snd="sfx"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%209v6h4l5%204V5L8%209zM17%209a4%204%200%200%201%200%206M20%206a8%208%200%200%201%200%2012%22/%3E%3C/svg%3E")}</style>
+</head><body>
+<div id="intro" tabindex="0" role="button" aria-label="進入世界文化參考地圖">
+<canvas></canvas>
+<div class="vig"><div class="ttl"><h1>《世界文化參考地圖》</h1><p>點擊任意處進入</p></div></div>
+</div>
+<style>
+#intro{position:fixed;inset:0;z-index:10;background:#050403;cursor:pointer;touch-action:none;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+#intro canvas{width:100%;height:100%;display:block}
+#intro .vig{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:inset 0 0 0 2px #a11,inset 0 0 90px #5a0000aa;background:radial-gradient(ellipse 36% 20% at center,#000c,transparent)}
+#intro .ttl{color:#f1efe4;text-align:center;text-shadow:0 0 14px #000,0 0 6px #000;transition:transform 2s cubic-bezier(.55,0,1,.5),opacity 2s,filter 2s}
+#intro .ttl.suck{transform:rotate(900deg) scale(.02);opacity:0;filter:blur(8px)}
+#intro h1{margin:0;font-weight:700;font-size:clamp(24px,4.5vw,54px);line-height:1.4;letter-spacing:.08em}
+#intro p{margin:6px 0 0;font-size:15px;opacity:.8}
+body.emerge #map{animation:emerge 1.8s cubic-bezier(.15,.7,.2,1) both}
+body.emerge .box:not(.pop){animation:rise 1s .7s both}
+@keyframes emerge{from{transform:scale(2.4) rotate(-16deg);filter:blur(16px) brightness(.2);opacity:.1}to{transform:none;filter:none;opacity:1}}
+@keyframes rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0}}
+</style>
+<script>
+(()=>{
+const box=document.getElementById('intro'),cv=box.querySelector('canvas'),g=cv.getContext('2d'),ttl=box.querySelector('.ttl');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const list={和服:'Kimono',韓服:'Hanbok',漢服:'Hanfu',紗麗:'Sari',蘇格蘭裙:'Kilt',佛朗明哥:'Flamenco',威尼斯嘉年華:'Carnival of Venice',亡靈節:'Day of the Dead',金字塔:'Egyptian pyramids',泰姬瑪哈陵:'Taj Mahal',歌舞伎:'Kabuki',京劇:'Peking opera',馬賽人:'Maasai people',塔羅:'Tarot',曼陀羅:'Mandala',北歐神話:'Norse mythology',希臘神話:'Greek mythology',舞獅:'Lion dance',皮影戲:'Shadow play',峇里舞:'Balinese dance',因紐特:'Inuit',吳哥窟:'Angkor Wat',浮世繪:'Ukiyo-e',台灣原住民族:'Taiwanese indigenous peoples',馬丘比丘:'Machu Picchu',長城:'Great Wall of China',威尼斯:'Venice',撒哈拉:'Sahara'};
+const N=Object.keys(list).length,AR=[.68,.68,1.25,.68,.9];
+const cards=Object.entries(list).map(([name,en],i)=>{const r=.4+.62*Math.sqrt((i+.5)/N),a=i*2.39996;return{name,en,x:r*Math.cos(a),y:r*Math.sin(a),z:Math.sin(i*7.1)*.6,img:null,red:i%6===2,s:.85+((i*37)%10)/22,ar:AR[i%5],hue:i*47%360}});
+fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=360&pilimit=50&titles='+encodeURIComponent(Object.values(list).join('|'))).then(r=>r.json()).then(d=>{
+  const back={};(d.query.normalized||[]).forEach(x=>back[x.to]=x.from);(d.query.redirects||[]).forEach(x=>back[x.to]=back[x.from]||x.from);
+  Object.values(d.query.pages).forEach(pg=>{const c=cards.find(c=>c.en===(back[pg.title]||pg.title));if(c&&pg.thumbnail){const im=new Image();im.onload=()=>c.img=im;im.src=pg.thumbnail.source}});
+}).catch(()=>{});
+
+let W,H,d,mx=0,my=0,rx=0,ry=0,alive=true,sucking=false,t0=0,down=null,moved=false;
+const D=2800;
+const size=()=>{d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d};
+addEventListener('resize',size);size();
+box.addEventListener('pointermove',e=>{mx=e.clientX/W*2-1;my=e.clientY/H*2-1;if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>12)moved=true});
+box.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];moved=false});
+function enter(){
+  if(sucking||!alive)return;
+  try{Snd.unlock();Snd.play('warp')}catch{}
+  if(calm){alive=false;finish();return}
+  sucking=true;t0=performance.now();box.style.cursor='default';ttl.classList.add('suck');
+}
+function finish(){try{Snd.scene('map')}catch{}document.body.classList.add('emerge');box.style.transition='opacity .8s';box.style.opacity=0;box.style.pointerEvents='none';setTimeout(()=>box.remove(),900)}
+box.addEventListener('click',()=>{if(!moved)enter()});
+box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enter()}});box.focus();
+
+function frame(now){
+  if(!alive)return;requestAnimationFrame(frame);
+  rx+=(mx-rx)*.05;ry+=(my-ry)*.05;
+  const p=sucking?Math.max(0,Math.min(1,(now-t0)/D)):0,e=Math.pow(p,2.2);
+  g.setTransform(d,0,0,d,0,0);g.fillStyle=sucking?'rgba(3,2,2,.3)':'rgba(5,4,3,.5)';g.fillRect(0,0,W,H);
+  const m=Math.min(W,H),f=900,yaw=rx*.9+Math.sin(now/4000)*.15,pit=ry*.6,ox=W/2+rx*30*(1-e),oy=H/2+ry*30*(1-e);
+  const pts=cards.map((c,i)=>{const X=c.x*W*.4,Y=c.y*H*.4,Z=c.z*m*.5;
+    const x=X*Math.cos(yaw)+Z*Math.sin(yaw),z1=Z*Math.cos(yaw)-X*Math.sin(yaw),y=Y*Math.cos(pit)-z1*Math.sin(pit),z=z1*Math.cos(pit)+Y*Math.sin(pit),k=f/(f+z);
+    return{c,i,z,k,x:W/2+x*k,y:H/2+y*k,ang:0,st:1}}).sort((a,b)=>b.z-a.z);
+  if(sucking)pts.forEach(q=>{const dx=q.x-W/2,dy=q.y-H/2,rf=Math.max(0,1-e*1.05),a=e*9+(1-rf)*2;
+    q.x=ox+(dx*Math.cos(a)-dy*Math.sin(a))*rf;q.y=oy+(dx*Math.sin(a)+dy*Math.cos(a))*rf;q.k*=1-.85*e;q.st=1+e*4;q.ang=Math.atan2(q.y-oy,q.x-ox)+Math.PI/2});
+  // 弧線
+  g.lineWidth=.8;g.strokeStyle=`rgba(235,235,255,${.38*(1-e)})`;
+  pts.forEach(q=>{const dx=q.x-ox,dy=q.y-oy;g.beginPath();g.moveTo(ox,oy);g.quadraticCurveTo(ox+dx*.5-dy*.22,oy+dy*.5+dx*.22,q.x,q.y);g.stroke()});
+  if(!sucking){g.fillStyle='#fff';pts.forEach(q=>{const t=(now/2600+q.i*.37)%1,dx=q.x-ox,dy=q.y-oy,cx=ox+dx*.5-dy*.22,cy=oy+dy*.5+dx*.22,u=1-t;
+    g.globalAlpha=.8;g.fillRect(u*u*ox+2*u*t*cx+t*t*q.x-1,u*u*oy+2*u*t*cy+t*t*q.y-1,2.4,2.4)});g.globalAlpha=1}
+  // 圖片卡
+  pts.forEach(q=>{const c=q.c,w=Math.max(60,m*.15)*q.k*c.s,h=w*c.ar,im=c.img,b=Math.max(0,q.z/(m*.25))*2.2+e*4;
+    if(w<2)return;
+    g.save();g.translate(q.x,q.y);if(sucking){g.rotate(q.ang);g.scale(q.st,1-e*.5)}
+    g.globalAlpha=Math.max(.35,Math.min(1,q.k*q.k*.9))*(1-Math.max(0,e-.8)*5);
+    if(b>.5)g.filter=`blur(${b.toFixed(1)}px)`;
+    if(im){const sw=Math.min(im.width,im.height/c.ar),sh=sw*c.ar;g.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,-w/2,-h/2,w,h)}
+    else{g.fillStyle=`hsl(${c.hue} 28% 34%)`;g.fillRect(-w/2,-h/2,w,h)}
+    g.filter='none';
+    if(c.red){g.strokeStyle='#d33';g.lineWidth=2;g.strokeRect(-w/2-2,-h/2-2,w+4,h+4)}
+    if(!sucking){g.fillStyle='#e33';g.strokeStyle='#e33';g.lineWidth=1;g.strokeRect(-w/2-4,h/2-1,6,6);
+      g.fillStyle='#eee';g.font='10px ui-monospace,Consolas,monospace';g.fillText(`${c.name} x:${q.x|0} y:${q.y|0}`,-w/2,-h/2-5)}
+    g.restore();
+  });
+  // 黑洞
+  if(sucking){
+    const diag=Math.hypot(W,H),R=m*.012+Math.pow(p,4.2)*diag*1.1;
+    const gr=g.createRadialGradient(ox,oy,R*.9,ox,oy,R*2.6);
+    gr.addColorStop(0,'rgba(255,235,200,.95)');gr.addColorStop(.1,'rgba(255,150,60,.6)');gr.addColorStop(.4,'rgba(90,120,255,.2)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr;g.beginPath();g.arc(ox,oy,R*2.6,0,7);g.fill();
+    for(let k=0;k<6;k++){g.save();g.translate(ox,oy);g.rotate(now/380*(1+k*.25)+k*1.1);g.scale(1,.32);
+      g.strokeStyle=`rgba(255,${210-k*22},${160-k*22},${Math.min(.85,.2+p*2)-k*.08})`;g.lineWidth=Math.max(1.2,R*.035);
+      g.beginPath();g.arc(0,0,R*(1.22+k*.17),0,4.3+k*.2);g.stroke();g.restore()}
+    g.fillStyle='#000';g.beginPath();g.arc(ox,oy,R,0,7);g.fill();
+    if(p>=1){alive=false;g.fillStyle='#000';g.fillRect(0,0,W,H);finish()}
+  }
+}
+requestAnimationFrame(frame);
+})();
+</script>
+<script>
+// ===== 聲音引擎（全部用程式合成，不下載任何音檔）=====
+window.Snd=(()=>{
+const S={music:true,sfx:true,vol:.55};
+try{Object.assign(S,JSON.parse(localStorage.getItem('atlas-snd')||'{}'))}catch{}
+const save=()=>{try{localStorage.setItem('atlas-snd',JSON.stringify(S))}catch{}};
+let ctx,master,mg,sg,rev,nz,pad=[],tick=null,scene='intro',step=0,nextT=0,lastSfx=0;
+const PENT=[1,1.125,1.25,1.5,1.6875,2,2.25,2.5];
+const CH=[[130.81,164.81,196,261.63],[98,123.47,146.83,196],[110,130.81,164.81,220],[87.31,110,130.81,174.61]];
+const ARP=[0,2,1,3,2,3,1,2],STEP=.1385;
+function impulse(){const n=ctx.sampleRate*2.8,b=ctx.createBuffer(2,n,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.8)}return b}
+function noise(sec){const n=ctx.sampleRate*sec,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return b}
+function init(){
+  if(ctx)return true;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  try{ctx=new AC()}catch{return false}
+  master=ctx.createGain();master.gain.value=S.vol;master.connect(ctx.destination);
+  rev=ctx.createConvolver();rev.buffer=impulse();nz=noise(.1);
+  const rg=ctx.createGain();rg.gain.value=.45;rev.connect(rg);rg.connect(master);
+  mg=ctx.createGain();mg.gain.value=0;mg.connect(master);mg.connect(rev);
+  sg=ctx.createGain();sg.gain.value=.55;sg.connect(master);sg.connect(rev);
+  pad=[0,1,2,3].map(i=>{const o=ctx.createOscillator();o.type=i<2?'sine':'triangle';
+    const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=820;f.Q.value=.6;
+    const g=ctx.createGain();g.gain.value=0;o.frequency.value=CH[0][i];
+    o.connect(f);f.connect(g);g.connect(mg);o.start();return{o,g}});
+  return true;
+}
+function bell(f,t,v,dur=1.9){
+  const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
+  o.type='sine';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2.01;
+  const g2=ctx.createGain();g2.gain.value=.22;o2.connect(g2);g2.connect(g);o.connect(g);g.connect(mg);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.start(t);o2.start(t);o.stop(t+dur);o2.stop(t+dur);
+}
+function pluck(f,t,v,dur=.42){
+  const o=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
+  o.type='triangle';o.frequency.value=f;
+  lp.type='lowpass';lp.frequency.setValueAtTime(f*7,t);lp.frequency.exponentialRampToValueAtTime(Math.max(500,f*1.8),t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(lp);lp.connect(g);g.connect(mg);o.start(t);o.stop(t+dur);
+}
+function bassN(f,t,v){
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.46);
+  o.connect(g);g.connect(mg);o.start(t);o.stop(t+.46);
+}
+function shake(t,v){
+  const b=ctx.createBufferSource();b.buffer=nz;
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=6200;
+  const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.07);
+  b.connect(hp);hp.connect(g);g.connect(mg);b.start(t);b.stop(t+.09);
+}
+function loop(){
+  if(!ctx||!S.music)return;
+  const now=ctx.currentTime;if(nextT<now)nextT=now+.08;
+  while(nextT<now+.7){
+    const i=step%16,ch=CH[Math.floor(step/16)%CH.length],up=scene==='intro',t=nextT;
+    if(i===0)pad.forEach((pp,k)=>{pp.o.frequency.setTargetAtTime(ch[k],t,.3);
+      pp.g.gain.setTargetAtTime((up?.03:.022)*(k?.55:.9),t,.6)});
+    if(i===0||i===6||i===10)bassN(ch[0]/2,t,up?.2:.12);
+    if(i%2===0)pluck(ch[ARP[i/2]]*2,t,up?.075:.042);
+    if((i===4||i===12||(i===14&&Math.random()<.4))&&Math.random()<(up?.9:.45))
+      bell(523.25*PENT[Math.random()*PENT.length|0],t,up?.085:.05,1.1);
+    if(i%2===1)shake(t,(i%4===3?.055:.028)*(up?1:.45));
+    nextT+=STEP;step++;
+  }
+}
+function run(on){
+  if(!ctx)return;const t=ctx.currentTime;
+  mg.gain.cancelScheduledValues(t);mg.gain.setTargetAtTime(on?1.4:0,t,on?.8:.35);
+  if(on){if(!tick)tick=setInterval(loop,220);loop()}
+  else{clearInterval(tick);tick=null;pad.forEach(pp=>pp.g.gain.setTargetAtTime(0,t,.35))}
+}
+const SFX={
+  tap:t=>bellSfx(660,t,.16,.11),
+  open:t=>{motif([523.25,784],t,.1,.07)},
+  shut:t=>{motif([659.25,392],t,.1,.07)},
+  chime:t=>motif([783.99,1046.5,1318.5],t,.12,.075),
+  dice:t=>{const sc=[523.25,587.33,659.25,783.99,880,1046.5];for(let i=0;i<4;i++)bellSfx(sc[Math.random()*sc.length|0],t+i*.085,.11,.5)},
+  dawn:t=>motif([523.25,659.25,783.99,1046.5],t,.11,.1),
+  dusk:t=>motif([261.63,311.13,392,466.16].reverse(),t,.11,.12),
+  era:t=>motif([196,293.66,440],t,.1,.11),
+  warp:t=>{
+    const src=ctx.createBufferSource();src.buffer=noise(3.2);
+    const f=ctx.createBiquadFilter();f.type='bandpass';f.Q.value=2.2;
+    f.frequency.setValueAtTime(180,t);f.frequency.exponentialRampToValueAtTime(5200,t+2.4);
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+1.9);
+    g.gain.exponentialRampToValueAtTime(.0001,t+3.1);
+    src.connect(f);f.connect(g);g.connect(sg);src.start(t);src.stop(t+3.2);
+    const o=ctx.createOscillator(),og=ctx.createGain();o.type='sawtooth';
+    o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(420,t+2.5);
+    og.gain.setValueAtTime(.001,t);og.gain.exponentialRampToValueAtTime(.16,t+2.4);
+    og.gain.exponentialRampToValueAtTime(.0001,t+3);o.connect(og);og.connect(sg);o.start(t);o.stop(t+3);
+    motif([130.81,196,261.63,392],t+2.55,.16,.16);
+  }
+};
+function bellSfx(f,t,v,dur){
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);
+  o.frequency.exponentialRampToValueAtTime(f*.86,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(sg);o.start(t);o.stop(t+dur);
+}
+const motif=(ns,t,v,gap)=>ns.forEach((f,i)=>bellSfx(f,t+i*gap,v,.5));
+function play(name){
+  if(!S.sfx||!init())return;
+  if(ctx.state==='suspended')ctx.resume();
+  const now=ctx.currentTime;
+  if(name==='tap'){if(now-lastSfx<.05)return;lastSfx=now}
+  try{SFX[name]?.(now+.01)}catch{}
+}
+function unlock(){if(!init())return;if(ctx.state==='suspended')ctx.resume();if(S.music)run(true);sync()}
+function sync(){
+  document.querySelectorAll('[data-snd]').forEach(b=>{
+    const k=b.dataset.snd;if(k==='music'||k==='sfx')b.classList.toggle('on',S[k])});
+  const m=document.getElementById('imute');if(m)m.textContent=S.music?'♪ 音樂開':'♪ 音樂關';
+}
+return{
+  unlock,play,S,sync,
+  scene(n){scene=n;if(ctx&&S.music)loop()},
+  music(on){S.music=on;save();if(init()){if(ctx.state==='suspended')ctx.resume();run(on)}sync()},
+  sfx(on){S.sfx=on;save();sync()},
+  vol(v){S.vol=v;save();if(master)master.gain.setTargetAtTime(v,ctx.currentTime,.05)}
+};
+})();
+(()=>{const i=document.getElementById('intro');if(!i)return;
+ const b=document.createElement('button');b.id='imute';b.textContent='♪ 音樂開';
+ b.onclick=e=>{e.stopPropagation();Snd.music(!Snd.S.music);Snd.unlock()};
+ i.append(b);Snd.sync();})();
+</script>
+<style>
+#imute{position:absolute;right:6%;top:5%;z-index:3;padding:8px 16px;border-radius:999px;border:1px solid #fff9;background:#0005;color:#fff;font:14px/1 "Noto Sans TC",system-ui,sans-serif;cursor:pointer}
+#imute:hover{background:#fff3}
+</style>
+<div id="map"></div>
+<div id="bar" class="box">
+<span class="sbox"><input id="q" placeholder="搜尋國家、城鎮" aria-label="搜尋地點"><button id="go">搜尋</button></span>
+<button id="dice">抽籤</button>
+<button class="menu" id="mb-view" data-m="m-view">地圖外觀</button>
+<button class="menu" id="mb-time" data-m="m-time">時間</button>
+<button class="menu" id="mb-role" data-m="m-role">角色設定</button>
+<button id="favs">收藏夾</button>
+<button class="menu" id="mb-lang" data-m="m-lang">語言</button>
+<button class="menu" id="mb-snd" data-m="m-snd">音效</button>
+<button id="help">使用說明</button>
+<button id="art" class="on">插畫</button><button id="satb">衛星</button><button id="spin" class="on">自轉</button><button id="dark">暗色</button><button id="dn">晝夜</button><button id="am">早晨</button><button id="pm">夜晚</button>
+<select id="era" aria-label="時代"><option value="">時代不限</option><option>古代</option><option>中世紀</option><option>近代</option><option>現代</option></select>
+<select id="role" aria-label="身分"><option value="">身分不限</option><option>貴族</option><option>平民</option><option>祭司</option><option>戰士</option><option>商人</option><option>巫者</option></select>
+</div>
+<div class="pop box" id="m-view" hidden><h4>地圖外觀</h4><p>換底圖、開關自轉與整體亮暗。</p><div class="slot"></div></div>
+<div class="pop box" id="m-time" hidden><h4>時間</h4><p>顯示此刻的日夜範圍，或查看各地的早晨與夜晚文化。</p><div class="slot"></div></div>
+<div class="pop box" id="m-role" hidden><h4>角色設定</h4><p>選時代和身分，資料會跟著調整，地球也會變成那個時代的樣子。</p><div class="slot"></div></div>
+<div class="pop box" id="m-snd" hidden><h4>音效</h4><p>背景音樂與操作音效都是即時合成的，關掉後完全靜音。</p><div class="slot"><button data-snd="music">背景音樂</button><button data-snd="sfx">操作音效</button><label id="vwrap">音量<input id="vol" type="range" min="0" max="100" aria-label="音量"></label></div></div>
+<div class="pop box" id="m-lang" hidden><h4>語言</h4><p>切換後，介面和查到的資料都會改用這個語言。</p><div class="slot"><select id="lang" aria-label="語言"></select><div id="lgst"></div></div></div>
+<nav id="legend" class="box"></nav>
+<section id="card" class="box"><img id="thumb" alt="" hidden><div><h2 id="name">轉動地球</h2><div id="sum">拖曳旋轉，滾輪縮放。滑過地區預覽，點擊看資料。</div><div id="tags"></div><button id="save" disabled>☆ 收藏</button></div></section>
+<button id="more" class="box">閱讀更多 →</button>
+<aside id="drawer" class="box" hidden><button id="close">關閉</button><div id="body">先選一個地區。</div></aside>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pick=a=>a[Math.random()*a.length|0];
+const DEF={服飾:['傳統服飾','traditional clothing','#c7734f'],象徵:['文化象徵 紋樣','symbol pattern','#c9a13b'],傳說:['傳說 神話','mythology legend','#7a6fb0'],節慶:['節慶 習俗','festival','#d0647f'],建築:['傳統建築','traditional architecture','#8a8a74'],神秘學:['民間信仰 巫術','folk religion ritual','#4e3f66'],哲學:['哲學 思想','philosophy','#4f86a0'],次文化:['次文化','subculture','#3f9a7c'],由來:['歷史 由來','history','#7b5a3c'],
+書籍作者:['作家 文學作品','writer literature book','#a0522d'],藝文工作者:['藝術家 畫家 音樂家','artist painter musician','#b5577e'],電影場景構圖:['電影 取景地 場景','film location scenery','#3d5a80'],繪畫構圖:['風景畫 繪畫作品','landscape painting','#6b8e23']};
+let T={},mine={};
+try{T=JSON.parse(localStorage.getItem('atlas-cats'))||{};mine=JSON.parse(localStorage.getItem('atlas-mine'))||{}}catch{}
+if(!Object.keys(T).length)T={...DEF};
+const color=k=>T[k]?.[2]||'#7b5a3c';
+let theme=Object.keys(T)[0],place=null,seq=0,spinning=true,busy=false;
+const name=['coalesce',['get','name:zh-Hant'],['get','name:zh'],['get','name']],empty={type:'FeatureCollection',features:[]};
+const om=(id,type,sl,paint,extra={})=>({id,type,source:'om','source-layer':sl,paint,...extra});
+const grid={type:'FeatureCollection',features:[]},line=c=>grid.features.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}});
+for(let x=-180;x<180;x+=15)line(Array.from({length:33},(_,i)=>[x,-80+i*5]));
+for(let y=-75;y<=75;y+=15)line(Array.from({length:73},(_,i)=>[-180+i*5,y]));
+const map=new maplibregl.Map({container:'map',center:[100,25],zoom:1.8,style:{version:8,projection:{type:'globe'},
+glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+sources:{om:{type:'vector',url:'https://tiles.openfreemap.org/planet'},
+sat:{type:'raster',tileSize:256,maxzoom:18,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Esri, Maxar, Earthstar Geographics'},
+grid:{type:'geojson',data:grid},picked:{type:'geojson',data:empty}},
+layers:[{id:'bg',type:'background',paint:{'background-color':'#86ab80'}},
+om('wood','fill','landcover',{'fill-color':['match',['get','class'],'wood','#678f66','sand','#d9d0a8','ice','#eef1ea','#93b586']}),
+om('town','fill','landuse',{'fill-color':'#ddd6bd'},{filter:['in',['get','class'],['literal',['residential','commercial','industrial']]]}),
+om('water','fill','water',{'fill-color':'#a3c0c9','fill-outline-color':'#6f929c'}),
+om('river','line','waterway',{'line-color':'#a3c0c9'}),
+om('road','line','transportation',{'line-color':'#e9e3c4','line-width':['interpolate',['linear'],['zoom'],6,.5,15,5]},{minzoom:6}),
+om('house','fill','building',{'fill-color':'#cdbf9f'},{minzoom:13}),
+{id:'sat',type:'raster',source:'sat',layout:{visibility:'none'}},
+{id:'grid',type:'line',source:'grid',paint:{'line-color':'#f1f0dc','line-opacity':.3}},
+{id:'picked',type:'line',source:'picked',paint:{'line-color':'#e9ee8f','line-width':3}},
+om('places','symbol','place',{'text-color':'#2d3328','text-halo-color':'#f1f0dc','text-halo-width':1.5},{layout:{'text-field':name,'text-font':['Noto Sans Regular'],'text-size':13}})]}});
+map.addControl(new maplibregl.NavigationControl(),'bottom-right');
+const icon=(c,saved)=>`<svg width="${saved?28:44}" height="${saved?36:56}" viewBox="0 0 40 52"><path d="M20 50S4 33 4 20a16 16 0 0 1 32 0c0 13-16 30-16 30Z" fill="${c}" stroke="#f1f0dc" stroke-width="2.5"/><circle cx="20" cy="20" r="12" fill="#f1f0dc"/><path fill="${c}" d="${saved?'M14 12h12v17l-6-5-6 5Z':'M20 9l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z'}"/></svg>`;
+const el=cls=>Object.assign(document.createElement('div'),{className:cls});
+const pin=new maplibregl.Marker({element:el('pin main'),anchor:'bottom'});
+const tip=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:14});
+
+const cache={},zh={},data={};
+async function getJSON(u){if(cache[u])return cache[u];const r=await fetch(u);if(!r.ok)throw Error(r.status);return cache[u]=await r.json()}
+const wiki=(lang,q,n=4)=>getJSON(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&variant=${MYT.toLowerCase()}&generator=search&gsrlimit=${n}&gsrsearch=${encodeURIComponent(q)}&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=max&piprop=thumbnail&pithumbsize=600`).then(d=>Object.values(d.query?.pages||{}).sort((a,b)=>a.index-b.index));
+const NE='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/';
+function info(p,id){
+  if(id==='c')return{name:p.NAME_ZHT||p.NAME,en:p.NAME,cc:p.ISO_A2_EH||p.ISO_A2};
+  const c=zh[p.adm0_a3]||[p.admin,p.admin];return{name:p.name_zht||p.name||c[0],en:p.name||c[1],country:c[0],cc:p.iso_a2};
+}
+let hover=null,timer;
+function unhover(){clearTimeout(timer);if(hover)map.setFeatureState(hover,{h:false});hover=null;tip.remove()}
+function areas(id,d,min,max){
+  data[id]=d.features;map.addSource(id,{type:'geojson',data:d,generateId:true});
+  map.addLayer({id,type:'fill',source:id,minzoom:min,maxzoom:max,paint:{'fill-color':'#e9ee8f','fill-opacity':['case',['boolean',['feature-state','h'],false],.45,0]}},'picked');
+  map.addLayer({id:id+'l',type:'line',source:id,minzoom:min,maxzoom:max,paint:{'line-color':'#f1f0dc','line-width':.8}},'picked');
+  map.on('mousemove',id,e=>{
+    const f=e.features[0];tip.setLngLat(e.lngLat);
+    if(hover&&hover.id===f.id&&hover.source===id)return;
+    unhover();hover={source:id,id:f.id};map.setFeatureState(hover,{h:true});
+    const p=info(f.properties,id),mine=hover;tip.setLngLat(e.lngLat).setHTML(`<b>${esc(p.name)}</b>`).addTo(map);
+    timer=setTimeout(async()=>{try{const [w]=await wiki(MY,p.name,1);if(hover===mine&&w)tip.setHTML(`<b>${esc(p.name)}</b>${w.thumbnail?`<img src="${esc(w.thumbnail.source)}" alt="">`:''}<div>${esc((w.extract||'').slice(0,70))}…</div>`)}catch{}},450);
+  });
+  map.on('mouseleave',id,unhover);
+  map.on('click',id,e=>{pin.setLngLat(e.lngLat).addTo(map);outline(null);show(info(e.features[0].properties,id))});
+}
+const fail=()=>{$('#name').textContent='界線載入失敗';$('#sum').textContent='請下載檔案後用瀏覽器打開，並確認網路連線。'};
+map.on('load',async()=>{try{const d=await getJSON(NE+'ne_50m_admin_0_countries.geojson');d.features.forEach(f=>zh[f.properties.ADM0_A3]=[f.properties.NAME_ZHT||f.properties.NAME,f.properties.NAME]);areas('c',d,0,8);spin();regions()}catch{fail()}});
+let loading=false;
+async function regions(){
+  if(map.getZoom()<4||data.a||loading||!data.c)return;loading=true;
+  try{const d=await getJSON(NE+'ne_10m_admin_1_states_provinces.geojson');areas('a',d,4,8);unhover();map.setLayerZoomRange('c',0,4);map.setLayerZoomRange('cl',0,8)}catch{fail()}
+  loading=false;
+}
+map.on('zoomend',regions);
+function spin(){if(spinning&&!busy&&map.getZoom()<3.5){const c=map.getCenter();map.easeTo({center:[c.lng+4,c.lat],duration:1000,easing:t=>t})}}
+map.on('moveend',spin);
+const stop=()=>{spinning=false;$('#spin').classList.remove('on')};
+['mousedown','touchstart','wheel'].forEach(t=>map.getCanvas().addEventListener(t,stop,{passive:true}));
+$('#spin').onclick=()=>{if(spinning){stop();map.stop()}else{spinning=true;$('#spin').classList.add('on');if(map.getZoom()>=3.5)map.easeTo({zoom:2});else spin()}};
+function mode(sat){
+  map.setLayoutProperty('sat','visibility',sat?'visible':'none');
+  $('#satb').classList.toggle('on',sat);$('#art').classList.toggle('on',!sat);labels();
+}
+$('#art').onclick=()=>mode(false);$('#satb').onclick=()=>mode(true);
+
+const outline=g=>map.getSource('picked').setData(g?{type:'Feature',properties:{},geometry:g}:empty);
+const fromOSM=d=>{const n=d.name||d.display_name.split(',')[0];return{name:n,en:d.namedetails?.['name:en']||n,country:d.address?.country,cc:d.address?.country_code?.toUpperCase()}};
+const OSM='https://nominatim.openstreetmap.org/',OPT='format=jsonv2&polygon_geojson=1&addressdetails=1&namedetails=1&accept-language=${MYT}';
+map.on('click',async e=>{
+  if(map.getZoom()<8)return;const ll=e.lngLat.wrap();pin.setLngLat(ll).addTo(map);$('#name').textContent='查詢城鎮中';
+  try{const d=await getJSON(`${OSM}reverse?${OPT}&lat=${ll.lat}&lon=${ll.lng}&zoom=${map.getZoom()>=12?13:10}`);if(d.error)throw 0;outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='這裡查不到城鎮'}
+});
+async function search(){
+  const q=$('#q').value.trim();if(!q)return;stop();
+  try{const [d]=await getJSON(`${OSM}search?${OPT}&limit=1&q=${encodeURIComponent(q)}`);if(!d){$('#name').textContent='找不到這個地點';return}
+    const b=d.boundingbox.map(Number);map.fitBounds([[b[2],b[0]],[b[3],b[1]]],{padding:60,maxZoom:12});pin.setLngLat([+d.lon,+d.lat]).addTo(map);outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='搜尋暫時連不上'}
+}
+$('#go').onclick=search;$('#q').onkeydown=e=>e.key==='Enter'&&!e.isComposing&&search();
+$('#dice').onclick=()=>{
+  const id=data.a?'a':'c';if(!data[id])return;stop();theme=pick(Object.keys(T));
+  const f=pick(data[id]),g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+  const ring=polys.map(p=>p[0]).sort((a,b)=>b.length-a.length)[0],xs=ring.map(c=>c[0]),ys=ring.map(c=>c[1]);
+  const b=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
+  map.fitBounds(b,{padding:80,maxZoom:6});pin.setLngLat([(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]).addTo(map);outline(g);show(info(f.properties,id));
+};
+
+const TIME={am:['早餐 早市 晨間 日出','breakfast morning','早晨文化'],pm:['夜市 夜間 夜祭 傳說','night festival','夜晚文化']};
+const short=n=>(n||'').replace(/(特別行政區|自治區|自治州|共和國|王國|聯邦|省|市|縣|州|區|府|郡|邦)$/,'')||n;
+async function nearby(p,kz,ke,extra=''){
+  const uniq=a=>[...new Map(a.map(x=>[x.fullurl,x])).values()];
+  const has=(x,n)=>(x.title+' '+(x.extract||'')).toLowerCase().includes(n.toLowerCase());
+  const levels=[[p.name,p.en]];if(p.country&&p.country!==p.name)levels.push([p.country,null]);
+  for(const [i,[n,en]] of levels.entries()){
+    const k=short(n);let out=[];
+    for(const w of [...new Set([`${kz} ${extra}`.trim(),...kz.split(' ')])]){
+      out=uniq(out.concat((await wiki(MY,`"${k}" ${w}`,6).catch(()=>[])).filter(x=>has(x,k))));if(out.length>=3)break}
+    if(!out.length&&en)for(const w of [ke,ke.split(' ')[0]]){out=(await wiki('en',`"${en}" ${w}`,6).catch(()=>[])).filter(x=>has(x,en));if(out.length)break}
+    if(out.length)return{list:out.slice(0,4),note:i?`「${p.name}」沒有直接相關的條目，以下是${n}的資料。`:''};
+  }
+  return{list:[],note:''};
+}
+async function photos(en,ke){
+  for(const w of [ke,ke.split(' ')[0]]){
+    const d=await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`"${en}" ${w} filetype:bitmap`)}&prop=imageinfo&iiprop=url&iiurlwidth=400`);
+    const a=Object.values(d.query?.pages||{}).filter(x=>x.imageinfo).map(x=>({...x.imageinfo[0],title:x.title}));if(a.length)return a}
+  return[];
+}
+const LANG={};'ja:JP|ko:KR KP|zh:CN TW HK MO|fr:FR SN CI ML MC|de:DE AT CH LI|es:ES MX AR CO PE CL VE CU BO EC GT HN NI CR PA DO PY UY SV|it:IT SM VA|pt:PT BR AO MZ CV|ru:RU BY KG|kk:KZ|uk:UA|pl:PL|ro:RO MD|nl:NL BE SR|sv:SE|no:NO|da:DK|fi:FI|is:IS|el:GR CY|tr:TR|fa:IR AF TJ|ar:SA EG IQ JO SY LB MA DZ TN LY SD YE OM AE QA KW BH PS|he:IL|hi:IN|ne:NP|bn:BD|ur:PK|si:LK|th:TH|vi:VN|km:KH|lo:LA|my:MM|id:ID|ms:MY BN|tl:PH|mn:MN|am:ET|sw:TZ KE|cs:CZ|sk:SK|hu:HU|bg:BG|sr:RS ME|hr:HR|sl:SI|bs:BA|sq:AL XK|mk:MK|lt:LT|lv:LV|et:EE|ka:GE|hy:AM|az:AZ|uz:UZ'.split('|').forEach(g=>{const [l,c]=g.split(':');c.split(' ').forEach(x=>LANG[x]=l)});
+async function tr(text,to=MYT,from='auto'){
+  if(!text)return'';
+  const d=await getJSON(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${to}&dt=t&q=${encodeURIComponent(text)}`);
+  return d[0].map(x=>x[0]).join('');
+}
+async function localSearch(p,kz){
+  if(!p.cc||p.cc==='-99')return null;
+  const lang=LANG[p.cc]||'en';if(lang===MY)return null;
+  let name=p.en;
+  if(lang!=='en'){
+    const d=await getJSON(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=${lang}&titles=${encodeURIComponent(p.en)}`).catch(()=>null);
+    name=Object.values(d?.query?.pages||{})[0]?.langlinks?.[0]['*']||await tr(p.en,lang,'en').catch(()=>p.en);
+  }
+  name=name.replace(/\s*[(,（،].*$/,'');
+  const zk=kz.split(' ')[0],kw=await tr(zk,lang,MYT).catch(()=>'');if(!kw)return{lang,name,kw:zk,list:[],imgs:[],failed:true};
+  const has=x=>(x.title+' '+(x.extract||'')).toLowerCase().includes(name.toLowerCase());
+  let found=(await wiki(lang,`"${name}" ${kw}`,6).catch(()=>[])).filter(has);
+  if(!found.length)found=(await wiki(lang,`${name} ${kw}`,8).catch(()=>[])).filter(has);
+  const list=await Promise.all(found.slice(0,3).map(async x=>{
+    const src=(x.extract||'').slice(0,420);
+    try{const [t,e]=await Promise.all([tr(x.title),tr(src)]);return{...x,title:`${t}（${x.title}）`,extract:e}}catch{return{...x,extract:'（翻譯暫時無法使用，以下為原文）'+src}}
+  }));
+  const imgs=await photos(name,kw).catch(()=>[]);
+  return{lang,name,kw,list,imgs};
+}
+function legend(){$('#legend').innerHTML=Object.keys(T).map(k=>`<button data-k="${esc(k)}" class="${k===theme?'on':''}"><i style="background:${esc(T[k][2])}"></i>${esc(k)}</button>`).join('')+'<button id="editcats">✎ 編輯分類</button>'}
+async function show(p){
+  place=p;current=null;$('#save').disabled=true;pin.getElement().innerHTML=icon(color(theme));const id=++seq,[kz,ke]=T[theme],era=$('#era').value,role=$('#role').value,where=p.country&&p.country!==p.name?p.country+' '+p.name:p.name;
+  legend();$('#name').textContent=where;$('#sum').textContent='翻找典籍中';$('#body').textContent='翻找典籍中';$('#thumb').hidden=true;
+  $('#tags').innerHTML=[theme,era,role].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('');
+  const full=`${where} ${kz} ${era} ${role}`.trim();
+  const tm=$('#am').classList.contains('on')?'am':$('#pm').classList.contains('on')?'pm':'';
+  const [a,b,c,t,l,lt]=await Promise.allSettled([nearby(p,kz,ke,`${era} ${role}`.trim()),photos(p.en,ke),wiki(MY,where,1),tm?nearby(p,TIME[tm][0],TIME[tm][1]):null,localSearch(p,kz),tm?localSearch(p,TIME[tm][0]):null]);
+  if(id!==seq)return;
+  const tv=t.value,arts=a.value?.list||[],loc=l.value?.list||[],imgs=[...new Map([...(l.value?.imgs||[]).slice(0,4),...(b.value||[])].map(i=>[i.descriptionurl,i])).values()].slice(0,8),top=tv?.list[0]||loc[0]||arts[0];
+  const src=imgs[0]?.thumburl||top?.thumbnail?.source;if(src){$('#thumb').src=src;$('#thumb').hidden=false}
+  $('#sum').textContent=top?(top.extract||'').slice(0,90)+'…':'沒有找到條目，請換個分類。';
+  const art=x=>`<article><h3>${esc(x.title)}</h3>${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="">`:''}<p>${esc((x.extract||'').slice(0,420))}</p><a href="${esc(x.fullurl)}" target="_blank" rel="noopener">閱讀全文與出處</a></article>`;
+  const lsec=v=>{if(!v)return'';const n=(()=>{try{return new Intl.DisplayNames([MYT],{type:'language'}).of(v.lang)}catch{return v.lang}})();
+    return`<h3>當地語言資料（${esc(n)}）</h3><p>搜尋詞：${esc(v.name)}、${esc(v.kw)}。內容為機器翻譯，請對照原文。</p>${v.list.map(art).join('')||`<p>${v.failed?'翻譯服務暫時連不上。':'沒有找到直接相關的當地條目。'}</p>`}`};
+  if(tm)$('#tags').insertAdjacentHTML('beforeend',`<span class="tag">${TIME[tm][2]}</span>`);
+  const tl=tm?`<h3>${esc(p.name)}的${TIME[tm][2]}</h3><p>${esc(tv?.note)}</p>${tv?.list.map(art).join('')||'<p>沒有找到這個地區的資料。</p>'}${lsec(lt.value)}<p><button id="world">看世界各地的${TIME[tm][2]}</button></p><h3>${esc(theme)}</h3>`:'';
+  $('#body').innerHTML=`<h2>${esc(where)}・${esc(theme)}</h2>${tl}${lsec(l.value)}<h3>綜合資料</h3><p>${esc(a.value?.note)}</p><p><b>角色靈感（創作建議，非史實）</b><br>${esc(era||'任一時代')}的${esc(role||'旅人')}。檢查頭飾、衣著層次、腰帶、鞋履、隨身物、紋樣與三個主色。${era&&ERA[era]?`<br><b>時代狀況</b>：${esc(ERA[era].note)}`:''}<br>故事起點：${pick(['祖傳飾物突然出現陌生的紋樣。','節慶前夜，主持儀式的人失蹤了。','角色發現家鄉傳說的另一個版本。','陌生人認得角色衣服上的記號。'])}</p>
+  <div class="grid">${imgs.map(i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img src="${esc(i.thumburl)}" alt="${esc(i.title)}" title="${esc(i.title)}"></a>`).join('')||'沒有找到圖片。'}</div>
+  ${arts.map(art).join('')}<h3>地區概況</h3>${c.value?.map(art).join('')||'暫無資料'}
+  <p><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(full)}">到 Google 圖片找更多</a></p>`;
+  if(tm)$('#world').onclick=()=>culture(tm,true);
+  const h=$('#body h2');
+  if(theme.includes('構圖'))h.insertAdjacentHTML('afterend',guides);
+  const box=document.createElement('div');h.after(box);myBox(box,where+'|'+theme);
+  const ll=pin.getLngLat();
+  current={key:where+'|'+theme+'|'+era+'|'+role,where,theme,era,role,lng:ll?.lng,lat:ll?.lat,sum:$('#sum').textContent,note:'',
+    imgs:imgs.map(i=>({thumburl:i.thumburl,descriptionurl:i.descriptionurl,title:i.title})),
+    links:[...(tv?.list||[]),...(lt.value?.list||[]),...loc,...arts,...(c.value||[])].map(x=>({title:x.title,url:x.fullurl,text:(x.extract||'').slice(0,420)}))};
+  mark();
+}
+let current=null,favs=[],marks=[];
+try{favs=JSON.parse(localStorage.getItem('atlas-favs'))||[]}catch{}
+function store(){try{localStorage.setItem('atlas-favs',JSON.stringify(favs))}catch{alert('瀏覽器無法儲存，請用「匯出」備份')}}
+function mark(){const on=favs.some(f=>f.key===current?.key);$('#save').disabled=!current;$('#save').textContent=on?'★ 已收藏':'☆ 收藏'}
+function drawMarks(){
+  marks.forEach(m=>m.remove());
+  marks=favs.filter(f=>f.lng!=null).map(f=>{const e=el('pin');e.innerHTML=icon(color(f.theme),true);e.title=f.where+'・'+f.theme;
+    e.onclick=ev=>{ev.stopPropagation();openFav(f)};return new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat([f.lng,f.lat]).addTo(map)});
+}
+const web=u=>/^https?:/.test(u||'')?u:'';
+const card=m=>`<h3>${esc(m.title)}</h3>${m.img?`<img src="${esc(m.img)}" alt="">`:''}<p style="white-space:pre-wrap">${esc(m.text)}</p>${web(m.url)?`<a href="${esc(m.url)}" target="_blank" rel="noopener">開啟連結</a>`:''}`;
+const content=f=>`<h2>${esc(f.where)}・${esc(f.theme)}</h2>${(mine[f.where+'|'+f.theme]||[]).map(m=>`<article>${card(m)}</article>`).join('')}<p>${esc([f.era,f.role].filter(Boolean).join('、'))}</p><div class="grid">${f.imgs.map(i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img src="${esc(i.thumburl)}" alt="${esc(i.title)}"></a>`).join('')}</div>${f.links.map(l=>`<article><h3>${esc(l.title)}</h3><p>${esc(l.text)}</p><a href="${esc(l.url)}" target="_blank" rel="noopener">閱讀全文與出處</a></article>`).join('')}`;
+function openFav(f){
+  stop();seq++;
+  if(f.lng!=null){pin.setLngLat([f.lng,f.lat]).addTo(map);pin.getElement().innerHTML=icon(color(f.theme));map.flyTo({center:[f.lng,f.lat],zoom:5})}
+  $('#drawer').hidden=false;
+  $('#body').innerHTML=`<p><button id="back">回收藏夾</button> <button id="del">移除收藏</button></p><textarea id="note" placeholder="寫下角色或故事筆記">${esc(f.note)}</textarea>`+content(f);
+  $('#back').onclick=list;
+  $('#note').oninput=e=>{f.note=e.target.value;store()};
+  $('#del').onclick=()=>{favs=favs.filter(x=>x!==f);store();drawMarks();mark();list()};
+}
+function list(){
+  seq++;$('#drawer').hidden=false;
+  $('#body').innerHTML=`<h2>收藏夾（${favs.length}）</h2><p><button id="out">匯出參考資料</button></p>`+(favs.map((f,i)=>`<article><button data-i="${i}">${f.imgs[0]?`<img src="${esc(f.imgs[0].thumburl)}" alt="" style="width:64px;height:64px;object-fit:cover;vertical-align:middle;margin-right:8px">`:''}${esc(f.where)}・${esc(f.theme)}</button></article>`).join('')||'<p>還沒有收藏。選一個地區後按「☆ 收藏」。</p>');
+  $('#body').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openFav(favs[b.dataset.i]));
+  $('#out').onclick=()=>{
+    const html='<!doctype html><meta charset="utf-8"><title>我的參考收藏</title><style>body{max-width:760px;margin:auto;padding:16px;font-family:sans-serif;background:#f1f0dc}img{width:240px;margin:4px}</style>'+favs.map(f=>content(f)+`<p>筆記：${esc(f.note)}</p><hr>`).join('');
+    const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([html],{type:'text/html'})),download:'我的參考收藏.html'});a.click();
+  };
+}
+$('#favs').onclick=list;
+$('#save').onclick=()=>{
+  if(!current)return;
+  favs=favs.some(f=>f.key===current.key)?favs.filter(f=>f.key!==current.key):[current,...favs];
+  store();drawMarks();mark();
+};
+drawMarks();
+
+const G={三分法:'M27 0V60M53 0V60M0 20H80M0 40H80',引導線:'M0 60L40 22L80 60M20 60L40 22L60 60',框架構圖:'M12 8H68V52H12Z',對角線:'M0 60L80 0',中央對稱:'M40 0V60M28 30a12 12 0 1 0 24 0a12 12 0 1 0-24 0',三角形:'M40 8L70 52H10Z'};
+const guides='<p><b>構圖骨架</b></p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">'+Object.entries(G).map(([n,d])=>`<div><svg viewBox="0 0 80 60" width="100%" style="border:1px solid #888"><path d="${d}" fill="none" stroke="#3f6a45"/></svg>${n}</div>`).join('')+'</div>';
+
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('儲存失敗，可能是空間已滿，請先刪除一些圖片');return false}};
+const shrink=file=>createImageBitmap(file).then(b=>{const r=Math.min(1,700/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)});
+function myBox(box,key,edit=-1){
+  const items=mine[key]||[],m=items[edit]||{};
+  box.innerHTML=items.map((x,i)=>`<article>${card(x)}<p><button data-e="${i}">編輯</button> <button data-d="${i}">刪除</button></p></article>`).join('')+
+  `<details ${edit>=0?'open':''}><summary>${edit>=0?'修改這筆資料':'＋ 新增我的資料'}</summary>
+  <p><input class="t" placeholder="標題（書名、作者、片名）" value="${esc(m.title)}"></p><p><input class="u" placeholder="網址" value="${esc(m.url)}"></p>
+  <p>圖片 <input class="f" type="file" accept="image/*"></p><textarea class="n" placeholder="筆記">${esc(m.text)}</textarea><button class="ok">儲存</button></details>`;
+  box.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>myBox(box,key,+b.dataset.e));
+  box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(b.textContent!=='確定刪除'){b.textContent='確定刪除';return}items.splice(+b.dataset.d,1);keep('atlas-mine',mine);myBox(box,key)});
+  const q=c=>box.querySelector(c);
+  q('.ok').onclick=async()=>{
+    let img=m.img||'';try{if(q('.f').files[0])img=await shrink(q('.f').files[0])}catch{alert('這張圖片無法讀取，請換 JPG 或 PNG')}
+    const x={title:q('.t').value.trim()||'未命名',url:q('.u').value.trim(),text:q('.n').value,img};
+    const next=[...items];if(edit>=0)next[edit]=x;else next.push(x);
+    mine[key]=next;if(keep('atlas-mine',mine))myBox(box,key);else mine[key]=items;
+  };
+}
+
+function editCats(rows=Object.entries(T).map(([k,v])=>[k,...v,k])){
+  $('#drawer').hidden=false;
+  $('#body').innerHTML='<h2>編輯分類</h2><p>關鍵字決定搜尋到什麼內容。</p>'+rows.map((r,i)=>`<article data-old="${esc(r[4])}"><input type="color" value="${esc(r[3])}" aria-label="顏色"> <input value="${esc(r[0])}" placeholder="分類名稱"><p><input value="${esc(r[1])}" placeholder="中文關鍵字"> <input value="${esc(r[2])}" placeholder="英文關鍵字（找圖用）"></p><button data-x="${i}">刪除此分類</button></article>`).join('')+'<p><button id="add">＋ 新增分類</button> <button id="ok">儲存分類</button> <button id="reset">還原預設</button></p>';
+  const read=()=>[...$('#body').querySelectorAll('article')].map(a=>{const [c,n,z,e]=[...a.querySelectorAll('input')].map(x=>x.value.trim());return[n,z,e,c,a.dataset.old]});
+  $('#body').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const r=read();r.splice(+b.dataset.x,1);editCats(r)});
+  $('#add').onclick=()=>editCats([...read(),['','','','#7fa67c','']]);
+  $('#reset').onclick=()=>editCats(Object.entries(DEF).map(([k,v])=>[k,...v,k]));
+  $('#ok').onclick=()=>{
+    const r=read().filter(x=>x[0]),names=r.map(x=>x[0]);
+    if(!r.length||new Set(names).size<names.length||names.some(n=>n.includes('|'))){alert('至少保留一個分類，名稱不能重複或含有 |');return}
+    const moved=Object.fromEntries(r.filter(x=>x[4]&&x[4]!==x[0]).map(x=>[x[4],x[0]]));
+    mine=Object.fromEntries(Object.entries(mine).map(([k,v])=>{const [w,t]=k.split('|');return[w+'|'+(moved[t]||t),v]}));
+    favs.forEach(f=>{const n=moved[f.theme];if(n){f.key=f.key.replace('|'+f.theme+'|','|'+n+'|');f.theme=n}});
+    T=Object.fromEntries(r.map(([n,z,e,c])=>[n,[z||n,e||z||n,c]]));
+    theme=moved[theme]||(T[theme]?theme:names[0]);
+    keep('atlas-cats',T);keep('atlas-mine',mine);store();drawMarks();legend();$('#drawer').hidden=true;if(place)show(place);
+  };
+}
+legend();
+$('#legend').onclick=e=>{if(e.target.closest('#editcats')){seq++;editCats();return}const k=e.target.closest('button')?.dataset.k;if(k){theme=k;legend();place&&show(place)}};
+$('#era').onchange=$('#role').onchange=()=>place&&show(place);
+$('#more').onclick=()=>$('#drawer').hidden=false;$('#close').onclick=()=>$('#drawer').hidden=true;
+</script><style>
+body.dark{--cream:#202a23;--ink:#e9e7d5;--blue:#23414c;background:#0c110e}
+body.dark button.on{background:#4c603f}body.dark .tag{background:#3c4a35}body.dark a{color:#a9d39a}body.dark textarea{background:#0004;color:var(--ink)}
+select option{background:var(--cream)}
+.cur{position:fixed;left:0;top:0;z-index:20;pointer-events:none;width:34px;height:34px;margin:-17px}
+.cur svg{width:100%;height:100%;animation:turn 6s linear infinite;transition:scale .2s}.cur.big svg{scale:1.6}
+.spark{position:fixed;z-index:19;pointer-events:none;width:6px;height:6px;margin:-3px;background:#e9ee8f;border-radius:50%;box-shadow:0 0 8px #e9ee8f;animation:fade .7s forwards}
+@keyframes turn{to{transform:rotate(360deg)}}@keyframes fade{to{opacity:0;transform:translateY(16px) scale(.2)}}
+</style>
+<script>
+let ready=false,shade=false,timeMode='',MY='zh',MYT='zh-TW';
+const isDark=()=>document.body.classList.contains('dark');
+function labels(){if(!ready)return;const d=isDark()||$('#satb').classList.contains('on');map.setPaintProperty('places','text-color',d?'#fff':'#2d3328');map.setPaintProperty('places','text-halo-color',d?'#1d241c':'#f1f0dc')}
+function setDark(on){document.body.classList.toggle('dark',on);$('#dark').textContent=on?'亮色':'暗色';if(typeof look==='function')look()}
+let dk=matchMedia('(prefers-color-scheme: dark)').matches;try{dk=localStorage.getItem('atlas-dark')?localStorage.getItem('atlas-dark')==='1':dk}catch{}
+setDark(dk);
+$('#dark').onclick=()=>{setDark(!isDark());try{localStorage.setItem('atlas-dark',isDark()?'1':'0')}catch{}};
+
+const wrap=x=>((x+540)%360)-180,rad=Math.PI/180;
+function sun(){const n=new Date(),day=(n-Date.UTC(n.getUTCFullYear(),0,0))/864e5;
+  return{lat:-23.44*Math.cos(2*Math.PI*(day+10)/365),lon:wrap(-15*(n.getUTCHours()+n.getUTCMinutes()/60-12))}}
+const poly=c=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[c]}});
+function sky(){
+  const {lat,lon}=sun(),d=Math.abs(lat)<.1?.1:lat,pole=d>0?-89.9:89.9,strips=(from,to,fn)=>{const f=[];for(let x=from;x<to;x+=5)f.push(fn(x,x+5));return{type:'FeatureCollection',features:f}};
+  const edge=x=>Math.atan(-Math.cos((x-lon)*rad)/Math.tan(d*rad))/rad;
+  map.getSource('night').setData(strips(-180,180,(a,b)=>poly([[a,edge(a)],[b,edge(b)],[b,pole],[a,pole],[a,edge(a)]])));
+  map.getSource('dawn').setData(strips(0,60,(a,b)=>{const x=wrap(lon-105+a),y=x+b-a;return poly([[x,-75],[y,-75],[y,75],[x,75],[x,-75]])}));
+}
+function showShade(on){shade=on;$('#dn').classList.toggle('on',on);if(!ready)return;['night','dawn'].forEach(id=>map.setLayoutProperty(id,'visibility',on?'visible':'none'));if(on)sky()}
+map.on('load',()=>{
+  ready=true;
+  [['night','#0b1233',.5],['dawn','#ffd978',.22]].forEach(([id,c,o])=>{map.addSource(id,{type:'geojson',data:empty});map.addLayer({id,type:'fill',source:id,layout:{visibility:'none'},paint:{'fill-color':c,'fill-opacity':o,'fill-antialias':false}},'picked')});
+  setDark(isDark());showShade(shade);
+});
+setInterval(()=>shade&&ready&&sky(),60000);
+
+const CULT={am:{title:'早晨文化',kw:'早餐 晨間 日出 儀式',list:[['飲茶','華南與香港的早茶，一壺茶配點心，也是街坊交流的時間。'],['廣播體操','日本常見清晨聚集跟著廣播做操。'],['瓦拉納西','印度恆河畔的晨浴與禮拜。'],['龍坡邦','寮國古城清晨向僧侶布施。'],['晨禮','伊斯蘭教在破曉時分的禮拜。'],['厄俄斯','希臘神話中的黎明女神。']]},
+pm:{title:'夜晚文化',kw:'夜市 夜間 祭典 傳說',list:[['臺灣夜市','小吃、遊戲與人潮構成的夜間生活。'],['百鬼夜行','日本傳說中妖怪於夜間成群出行。'],['水燈節','泰國夜裡放水燈表達感恩與祈願。'],['亡靈節','墨西哥以祭壇、燭光與守夜紀念亡者。'],['一千零一夜','以一夜接一夜說故事串起的故事集。'],['倪克斯','希臘神話中的黑夜女神。']]}};
+async function culture(key,world){
+  const c=CULT[key],id=++seq;timeMode=key;$('#am').classList.toggle('on',key==='am');$('#pm').classList.toggle('on',key==='pm');
+  stop();showShade(true);const {lon}=sun();
+  if(place&&!world){$('#drawer').hidden=false;show(place);return}
+  map.easeTo({center:[wrap(key==='am'?lon-75:lon+180),15],zoom:1.8,offset:[innerWidth>900?-220:0,0],duration:1800});
+  $('#drawer').hidden=false;$('#body').innerHTML=`<h2>${c.title}</h2><p>地球上深藍色是此刻的夜晚，淡黃色帶是清晨（約 5 到 9 時），依太陽位置估算。</p><div id="cl">載入中</div>`;
+  const art=(w,title,note)=>`<article><h3>${esc(title)}</h3>${w?.thumbnail?`<img src="${esc(w.thumbnail.source)}" alt="">`:''}<p>${esc(note)}</p>${w?`<a href="${esc(w.fullurl)}" target="_blank" rel="noopener">閱讀全文與出處</a>`:''}</article>`;
+  const res=await Promise.all(c.list.map(([t])=>wiki(MY,t,1).then(a=>a[0]).catch(()=>null)));
+  const local=[];
+  if(id!==seq)return;
+  $('#cl').innerHTML=(local.length?`<h3>${esc(place.name)}的相關條目</h3>`+local.map(w=>art(w,w.title,(w.extract||'').slice(0,200))).join('')+'<h3>世界各地</h3>':'')+c.list.map(([t,n],i)=>art(res[i],t,n)).join('');
+}
+function offTime(){
+  $('#am').classList.remove('on');$('#pm').classList.remove('on');showShade(false);
+  if(place)show(place);else{seq++;$('#drawer').hidden=true}
+}
+['am','pm'].forEach(k=>$('#'+k).onclick=()=>$('#'+k).classList.contains('on')?offTime():culture(k));
+$('#dn').onclick=()=>shade?offTime():showShade(true);
+
+if(matchMedia('(pointer: fine)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const cur=document.createElement('div');cur.className='cur';
+  cur.innerHTML='<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="none" stroke="#e9ee8f" stroke-width="1.5" stroke-dasharray="6 4"/><path d="M20 2l3 9-3-2-3 2ZM20 38l-3-9 3 2 3-2ZM2 20l9-3-2 3 2 3ZM38 20l-9 3 2-3-2-3Z" fill="#c7734f"/></svg>';
+  document.body.append(cur);let tx=-99,ty=-99,x=-99,y=-99,last=0;
+  addEventListener('pointermove',e=>{tx=e.clientX;ty=e.clientY;cur.classList.toggle('big',!!e.target.closest?.('button,a,summary,select'));
+    if(e.timeStamp-last>60){last=e.timeStamp;const d=document.createElement('i');d.className='spark';d.style.left=tx+'px';d.style.top=ty+'px';document.body.append(d);setTimeout(()=>d.remove(),700)}},true);
+  (function follow(){x+=(tx-x)*.18;y+=(ty-y)*.18;cur.style.transform=`translate(${x}px,${y}px)`;requestAnimationFrame(follow)})();
+}
+</script>
+<style>
+.sel{position:relative;display:inline-flex;align-items:center;color:var(--ink)}
+.sel::before{content:"";position:absolute;left:11px;width:19px;height:19px;background:var(--c);-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;pointer-events:none}
+.sel select{padding:5px 10px 5px 38px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 22%,var(--cream));border-radius:8px;color:var(--ink);font:inherit}
+#toast{left:50%;bottom:175px;translate:-50% 0;z-index:6;max-width:min(560px,92vw);padding:12px 18px;transition:opacity .5s;pointer-events:none}
+#toast b{display:block;font-size:16px}
+</style>
+<div id="toast" class="box" hidden></div>
+<script>
+const mixHex=(a,b,k)=>{const f=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=f(a),y=f(b);return'#'+x.map((v,i)=>Math.round(v*(1-k)+y[i]*k).toString(16).padStart(2,'0')).join('')};
+// c: 背景, 森林, 市區, 海水, 沙漠, 冰；sat: 衛星 [飽和,色相,亮度上限,對比]
+var ERA={
+'':{c:['#86ab80','#678f66','#ddd6bd','#a3c0c9','#d9d0a8','#eef1ea'],roads:1,houses:1,towns:1,places:null,sat:[0,0,1,0],grid:['#f1f0dc',.3],sky:['#8fb9d8','#dbe9ee'],note:''},
+'古代':{c:['#c8b88a','#a39a62','#c8b88a','#86aaa2','#e6d5a0','#f2eed8'],roads:0,houses:0,towns:0,places:['continent','ocean','sea','island','city'],sat:[-.8,18,.82,-.1],grid:['#5b4a2a',.3],sky:['#c8b27a','#ead9a6'],note:'沒有鐵路公路與現代城鎮，地圖只保留大陸、海洋與主要城市。人們靠步行、畜力和帆船移動，衣料多是麻、羊毛與獸皮。'},
+'中世紀':{c:['#a8a37c','#7f8c5a','#c9bc98','#86a1ab','#d4c89a','#e4e6da'],roads:0,houses:0,towns:1,places:['continent','ocean','sea','island','city','town','state','province'],sat:[-.5,10,.9,-.05],grid:['#4f4a30',.24],sky:['#a9b09a','#d6d9c0'],note:'道路與房屋隱藏，只留城市、城鎮與地區。莊園、城堡、朝聖與商路是生活重心，服飾依階級分明，常見羊毛、亞麻與絲綢。'},
+'近代':{c:['#93ab86','#6f9468','#d3cbb0','#9bbbc5','#dbd0a6','#eceee6'],roads:1,houses:0,towns:1,places:['continent','ocean','sea','island','city','town','state','province','village'],sat:[-.2,4,.96,0],grid:['#efe8cf',.26],sky:['#9fbcc8','#dfe6dc'],note:'鐵路與蒸汽船讓道路和城鎮連成網路，但還沒有高樓。工業化讓布料大量生產，服飾出現合身剪裁。'},
+'現代':{c:['#7bb077','#5c9a5c','#d9d5c8','#8fc2d6','#e3d8a8','#f2f5f3'],roads:1,houses:1,towns:1,places:null,sat:[.15,0,1,.05],grid:['#ffffff',.25],sky:['#6fa8dc','#cfe4f2'],note:'道路、建築與所有城鎮都顯示，色彩更鮮明。汽車、飛機與網路讓文化快速交流，也孕育各種次文化。'}};
+function look(){
+  if(!ready)return;
+  const e=ERA[$('#era').value]||ERA[''],on=isDark(),c=on?e.c.map((h,i)=>mixHex(h,i===3?'#0a1822':'#0d1410',.6)):e.c;
+  map.setPaintProperty('bg','background-color',c[0]);
+  map.setPaintProperty('wood','fill-color',['match',['get','class'],'wood',c[1],'sand',c[4],'ice',c[5],c[0]]);
+  map.setPaintProperty('town','fill-color',c[2]);map.setPaintProperty('water','fill-color',c[3]);map.setPaintProperty('river','line-color',c[3]);
+  [['road',e.roads],['house',e.houses],['town',e.towns]].forEach(([id,v])=>map.setLayoutProperty(id,'visibility',v?'visible':'none'));
+  map.setFilter('places',e.places?['in',['get','class'],['literal',e.places]]:null);
+  ['saturation','hue-rotate','brightness-max','contrast'].forEach((k,i)=>map.setPaintProperty('sat','raster-'+k,e.sat[i]));
+  map.setPaintProperty('grid','line-color',on?'#cfd6c4':e.grid[0]);map.setPaintProperty('grid','line-opacity',e.grid[1]);
+  try{const m=h=>on?mixHex(h,'#050806',.7):h;map.setSky({'sky-color':m(e.sky[0]),'horizon-color':m(e.sky[1]),'fog-color':m(e.sky[1]),'sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.4,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]})}catch{}
+  labels();
+}
+let toastT;
+function toast(h){const t=$('#toast');t.innerHTML=h;t.hidden=false;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.hidden=true,500)},7000)}
+$('#era').addEventListener('change',()=>{look();const v=$('#era').value,e=ERA[v];toast(v?`<b>${v}的地球</b>${esc(e.note)}`:'<b>已回到現在的地球</b>')});
+const IC={
+era:{'':'<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>','古代':'<path d="M3 9l9-5 9 5zM5 9v10M9.500 9v10M14.500 9v10M19 9v10M3 21h18"/>','中世紀':'<path d="M4 21V7h3v3h3V7h4v3h3V7h3v14zM10 21v-4a2 2 0 0 1 4 0v4"/>','近代':'<path d="M5 16V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10zM5 11h14M8 20l-2 2M16 20l2 2M9 16h.01M15 16h.01"/>','現代':'<path d="M5 21V9h6v12M11 21V3h8v18M3 21h18M14 7h2M14 11h2M14 15h2M7 12h2M7 16h2"/>'},
+role:{'':'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>','貴族':'<path d="M3 8l4 4 5-7 5 7 4-4-2 12H5z"/>','平民':'<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>','祭司':'<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/>','戰士':'<path d="M14.500 3.500L20 3l-.5 5.500L9 19l-4-4zM4 20l3-3M13 16l4 4"/>','商人':'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h5a2 2 0 0 1 0 4H9"/>','巫者':'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'}};
+const svgUrl=b=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+b+'</svg>')+'")';
+[['era','#9a7b3c'],['role','#b5577e']].forEach(([id,col])=>{
+  const sel=$('#'+id),w=document.createElement('span');w.className='sel';w.style.setProperty('--c',col);sel.before(w);w.append(sel);
+  const upd=()=>w.style.setProperty('--i',svgUrl(IC[id][sel.value]));upd();sel.addEventListener('change',upd);
+});
+</script>
+<style>
+#tour{position:fixed;inset:0;z-index:30;font:15px/1.7 "Noto Sans TC","PingFang TC",system-ui,sans-serif}
+#tour[hidden]{display:none}
+body.tour .pop{z-index:31}
+body.tour .pop button{pointer-events:none}
+#tour .hole{position:absolute;border-radius:14px;box-shadow:0 0 0 9999px rgba(8,14,10,.62),0 0 0 3px #e9ee8f inset;transition:all .55s cubic-bezier(.4,0,.2,1)}
+#tour .tip{position:absolute;width:min(330px,88vw);background:var(--cream);color:var(--ink);border-radius:12px;padding:14px 16px 12px;box-shadow:0 10px 30px #0007;transition:all .55s cubic-bezier(.4,0,.2,1)}
+#tour h3{margin:4px 0 6px;font-size:17px}
+#tour p{margin:0 0 12px;font-size:14px;line-height:1.7}
+#tour .n{font-size:12px;opacity:.6}
+#tour .btns{display:flex;gap:6px;align-items:center}
+#tour button{font:inherit;font-size:14px;padding:5px 12px;border-radius:8px;border:2px solid #5a6b55;background:transparent;color:var(--ink);cursor:pointer}
+#tour .next{background:#3f6a45;border-color:#3f6a45;color:#fff}
+#tour .skip{margin-left:auto;border:0;opacity:.7;text-decoration:underline}
+#tour .pg{height:3px;background:#0002;border-radius:3px;margin-top:10px;overflow:hidden}
+#tour .pg i{display:block;height:100%;background:#3f6a45;width:0}
+#tour .pg i.run{animation:go var(--d) linear forwards}
+@keyframes go{to{width:100%}}
+@media(prefers-reduced-motion:reduce){#tour .hole,#tour .tip{transition:none}#tour .pg i.run{animation:none;width:100%}}
+</style>
+<div id="tour" hidden><div class="hole"></div><div class="tip"><div class="n"></div><h3></h3><p></p><div class="btns"><button class="prev">上一步</button><button class="next">下一步</button><button class="skip">跳過教學</button></div><div class="pg"><i></i></div></div></div>
+<script>
+// ===== 群組選單 =====
+const pops=[...document.querySelectorAll('.pop')];
+{const g=(id,ids)=>ids.forEach(x=>$('#'+id+' .slot').append($('#'+x)));
+ g('m-view',['art','satb','spin','dark']);g('m-time',['dn','am','pm']);
+ ['era','role'].forEach(x=>$('#m-role .slot').append($('#'+x).closest('.sel')||$('#'+x)));}
+let openPop=null;
+function showMenu(id){
+  closeMenu();const p=$('#'+id),b=document.querySelector(`[data-m="${id}"]`);
+  p.hidden=false;const r=b.getBoundingClientRect();
+  p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-12))+'px';p.style.top=(r.bottom+8)+'px';
+  b.classList.add('open');openPop=id;
+}
+function closeMenu(){if(!openPop)return;$('#'+openPop).hidden=true;document.querySelector(`[data-m="${openPop}"]`)?.classList.remove('open');openPop=null}
+document.querySelectorAll('.menu').forEach(b=>b.onclick=e=>{e.stopPropagation();openPop===b.dataset.m?closeMenu():showMenu(b.dataset.m)});
+addEventListener('click',e=>{if(openPop&&!e.target.closest('.pop')&&!e.target.closest('.menu')&&!e.target.closest('#tour'))closeMenu()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+function liveMenus(){
+  $('#mb-time').classList.toggle('live',['dn','am','pm'].some(x=>$('#'+x).classList.contains('on')));
+  $('#mb-role').classList.toggle('live',!!($('#era').value||$('#role').value));
+  $('#mb-view').classList.toggle('live',$('#satb').classList.contains('on')||isDark());
+}
+new MutationObserver(liveMenus).observe($('#bar'),{subtree:true,attributes:true,attributeFilter:['class']});
+['era','role'].forEach(x=>$('#'+x).addEventListener('change',liveMenus));liveMenus();
+
+// ===== 使用教學 =====
+(()=>{
+const STEPS=[
+{el:'#map',circle:1,t:'轉動地球',d:'按住拖曳旋轉，滾輪縮放。放大後會出現省州，再放大就能點到城鎮。'},
+{el:'.sbox',t:'搜尋地點',d:'輸入國家、城市或城鎮名稱，地圖會飛過去並框出它的範圍。'},
+{el:'#dice',t:'抽籤探索',d:'沒有靈感時按這裡，隨機跳到一個地區，並換一個主題。'},
+{el:'#legend',t:'挑選主題',d:'服飾、傳說、建築、神秘學……決定要查哪一類資料。最下面可以自己增減分類。'},
+{el:'#mb-view',open:'m-view',t:'地圖外觀',d:'插畫或衛星底圖、自轉開關、亮暗切換都放在這裡。'},
+{el:'#mb-time',open:'m-time',t:'時間',d:'顯示此刻地球的日夜範圍，也能查各地的早晨與夜晚文化。'},
+{el:'#mb-role',open:'m-role',t:'角色設定',d:'選時代和身分，查到的資料會跟著調整，地球也會變成那個時代的樣子。'},
+{el:'#mb-lang',open:'m-lang',t:'語言',d:'切換後，介面和查到的資料都會改用那個語言。'},
+{el:'#mb-snd',open:'m-snd',t:'音效',d:'背景音樂和操作音效都在這裡開關，也能調音量。'},
+{el:'#card',t:'地區資料卡',d:'點一個地區後，這裡會顯示摘要和代表圖片，按☆就能收藏。'},
+{el:'#more',t:'完整資料',d:'打開右側面板，看圖片、故事、來源連結，也能加入自己的書籍、電影和筆記。'},
+{el:'#favs',t:'收藏夾',d:'收藏的地點會留在地球上。在這裡可以整理、寫筆記，或匯出成一份參考檔。'}];
+const tour=$('#tour'),hole=tour.querySelector('.hole'),tip=tour.querySelector('.tip'),pg=tour.querySelector('.pg i');
+let si=0,timer=null;
+function place(i){
+  const st=STEPS[i];si=i;
+  if(st.open)showMenu(st.open);else closeMenu();
+  let r,pad=8;
+  if(st.circle){const m=Math.min(innerWidth,innerHeight)*.34;r={left:innerWidth/2-m,top:innerHeight/2-m,width:m*2,height:m*2};pad=0}
+  else if(st.open){const a=document.querySelector(`[data-m="${st.open}"]`).getBoundingClientRect(),b=$('#'+st.open).getBoundingClientRect();
+    r={left:Math.min(a.left,b.left),top:Math.min(a.top,b.top),width:Math.max(a.right,b.right)-Math.min(a.left,b.left),height:Math.max(a.bottom,b.bottom)-Math.min(a.top,b.top)};}
+  else r=(document.querySelector(st.el)||$('#map')).getBoundingClientRect();
+  hole.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px;border-radius:${st.circle?'50%':'14px'}`;
+  tip.querySelector('.n').textContent=`${i+1} / ${STEPS.length}`;
+  tip.querySelector('h3').textContent=st.t;tip.querySelector('p').textContent=st.d;
+  tip.querySelector('.prev').disabled=!i;tip.querySelector('.next').textContent=i===STEPS.length-1?'開始使用':'下一步';
+  const below=r.top+r.height/2<=innerHeight/2;
+  tip.style.top=Math.max(10,Math.min(below?r.top+r.height+pad+14:r.top-pad-tip.offsetHeight-14,innerHeight-tip.offsetHeight-10))+'px';
+  tip.style.left=Math.max(10,Math.min(r.left+r.width/2-tip.offsetWidth/2,innerWidth-tip.offsetWidth-10))+'px';
+  pg.classList.remove('run');void pg.offsetWidth;pg.style.setProperty('--d','8s');pg.classList.add('run');
+  clearTimeout(timer);timer=setTimeout(()=>i<STEPS.length-1?place(i+1):endTour(),8000);
+}
+function startTour(){tour.hidden=false;document.body.classList.add('tour');place(0)}
+function endTour(){clearTimeout(timer);tour.hidden=true;document.body.classList.remove('tour');closeMenu();try{localStorage.setItem('atlas-tour','1')}catch{}}
+tip.querySelector('.next').onclick=()=>si<STEPS.length-1?place(si+1):endTour();
+tip.querySelector('.prev').onclick=()=>place(Math.max(0,si-1));
+tip.querySelector('.skip').onclick=endTour;
+tour.onclick=e=>{if(e.target===tour||e.target===hole)si<STEPS.length-1?place(si+1):endTour()};
+addEventListener('keydown',e=>{if(tour.hidden)return;if(e.key==='Escape')endTour();if(e.key==='ArrowRight')place(Math.min(STEPS.length-1,si+1));if(e.key==='ArrowLeft')place(Math.max(0,si-1))});
+$('#help').onclick=startTour;
+addEventListener('resize',()=>{if(!tour.hidden)place(si)});
+{let seen=false;try{seen=localStorage.getItem('atlas-tour')==='1'}catch{}
+ if(!seen){const go=()=>setTimeout(startTour,900);
+  if(!document.getElementById('intro'))go();
+  else new MutationObserver((m,o)=>{if(!document.getElementById('intro')){o.disconnect();go()}}).observe(document.body,{childList:true});}}
+})();
+</script>
+<script>
+// ===== 介面語言 =====
+(()=>{
+const LANGS=[["zh-TW", "中文（繁體）", "zh"], ["zh-CN", "中文（简体）", "zh"], ["en", "English", "en"], ["ja", "日本語", "ja"], ["ko", "한국어", "ko"], ["fr", "Français", "fr"], ["de", "Deutsch", "de"], ["es", "Español", "es"], ["pt", "Português", "pt"], ["it", "Italiano", "it"], ["ru", "Русский", "ru"], ["uk", "Українська", "uk"], ["pl", "Polski", "pl"], ["nl", "Nederlands", "nl"], ["sv", "Svenska", "sv"], ["da", "Dansk", "da"], ["fi", "Suomi", "fi"], ["cs", "Čeština", "cs"], ["hu", "Magyar", "hu"], ["ro", "Română", "ro"], ["el", "Ελληνικά", "el"], ["tr", "Türkçe", "tr"], ["ar", "العربية", "ar"], ["he", "עברית", "he"], ["fa", "فارسی", "fa"], ["hi", "हिन्दी", "hi"], ["bn", "বাংলা", "bn"], ["th", "ไทย", "th"], ["vi", "Tiếng Việt", "vi"], ["id", "Bahasa Indonesia", "id"], ["ms", "Bahasa Melayu", "ms"], ["tl", "Filipino", "tl"], ["sw", "Kiswahili", "sw"], ["mn", "Монгол", "mn"]],REG=["刪除", "插畫", "語言", "顏色", "音量", "身分", "筆記", "自轉", "戰士", "近代", "網址", "夜晚", "構圖", "抽籤", "祭司", "圖片", "衛星", "平民", "時代", "晝夜", "現代", "時間", "音效", "巫者", "亮色", "早晨", "儲存", "古代", "暗色", "貴族", "晨禮", "飲茶", "搜尋", "商人", "編輯", "旅人", "關閉", "日本語", "載入中", "上一步", "倪克斯", "厄俄斯", "未命名", "水燈節", "龍坡邦", "收藏夾", "下一步", "中世紀", "亡靈節", "次文化", "瓦拉納西", "開始使用", "身分不限", "搜尋地點", "綜合資料", "時代不限", "臺灣夜市", "操作音效", "地圖外觀", "☆ 收藏", "確定刪除", "挑選主題", "轉動地球", "背景音樂", "分類名稱", "儲存分類", "回收藏夾", "傳統服飾", "還原預設", "傳統建築", "世界各地", "夜晚文化", "移除收藏", "完整資料", "角色設定", "任一時代", "早晨文化", "抽籤探索", "時代狀況", "使用說明", "開啟連結", "構圖骨架", "廣播體操", "跳過教學", "百鬼夜行", "♪ 音樂開", "節慶 習俗", "中文關鍵字", "★ 已收藏", "哲學 思想", "歷史 由來", "查詢城鎮中", "翻找典籍中", "刪除此分類", "傳說 神話", "一千零一夜", "♪ 音樂關", "地區資料卡", "匯出參考資料", "我的參考收藏", "＋ 新增分類", "翻譯介面中…", "界線載入失敗", "中文（简体）", "閱讀更多 →", "✎ 編輯分類", "中文（繁體）", "先選一個地區。", "搜尋國家、城鎮", "點擊任意處進入", "民間信仰 巫術", "這裡查不到城鎮", "作家 文學作品", "閱讀全文與出處", "找不到這個地點", "文化象徵 紋樣", "搜尋暫時連不上", "','祭司':'", "','貴族':'", "風景畫 繪畫作品", "','平民':'", "世界文化參考地圖", "電影 取景地 場景", "寫下角色或故事筆記", "英文關鍵字（找圖用）", "藝術家 畫家 音樂家", "《世界文化參考地圖》", "進入世界文化參考地圖", "早餐 晨間 日出 儀式", "早餐 早市 晨間 日出", "希臘神話中的黎明女神。", "夜市 夜間 夜祭 傳說", "我的參考收藏.html", "希臘神話中的黑夜女神。", "夜市 夜間 祭典 傳說", "標題（書名、作者、片名）", "寮國古城清晨向僧侶布施。", "沒有找到這個地區的資料。", "印度恆河畔的晨浴與禮拜。", "伊斯蘭教在破曉時分的禮拜。", "換底圖、開關自轉與整體亮暗。", "到 Google 圖片找更多", "角色靈感（創作建議，非史實）", "日本傳說中妖怪於夜間成群出行。", "<b>已回到現在的地球</b>", "日本常見清晨聚集跟著廣播做操。", "泰國夜裡放水燈表達感恩與祈願。", "小吃、遊戲與人潮構成的夜間生活。", "瀏覽器無法儲存，請用「匯出」備份", "以一夜接一夜說故事串起的故事集。", "（翻譯暫時無法使用，以下為原文）", "墨西哥以祭壇、燭光與守夜紀念亡者。", "翻譯服務暫時連不上，介面維持中文。", "/>','巫者':'<path d=", "/>','近代':'<path d=", "/>','古代':'<path d=", "/>','現代':'<path d=", "/>','戰士':'<path d=", ">轉動地球</h2><div id=", "/>','中世紀':'<path d=", "還沒有收藏。選一個地區後按「☆ 收藏」。", "儲存失敗，可能是空間已滿，請先刪除一些圖片", "請下載檔案後用瀏覽器打開，並確認網路連線。", "切換後，介面和查到的資料都會改用那個語言。", "切換後，介面和查到的資料都會改用這個語言。", "/>','商人':'<circle cx=", "背景音樂和操作音效都在這裡開關，也能調音量。", "插畫或衛星底圖、自轉開關、亮暗切換都放在這裡。", "顯示此刻的日夜範圍，或查看各地的早晨與夜晚文化。", "背景音樂與操作音效都是即時合成的，關掉後完全靜音。", "沒有靈感時按這裡，隨機跳到一個地區，並換一個主題。", "華南與香港的早茶，一壺茶配點心，也是街坊交流的時間。", "顯示此刻地球的日夜範圍，也能查各地的早晨與夜晚文化。", "輸入國家、城市或城鎮名稱，地圖會飛過去並框出它的範圍。", "點一個地區後，這裡會顯示摘要和代表圖片，按☆就能收藏。", "選時代和身分，資料會跟著調整，地球也會變成那個時代的樣子。", "按住拖曳旋轉，滾輪縮放。放大後會出現省州，再放大就能點到城鎮。", "選時代和身分，查到的資料會跟著調整，地球也會變成那個時代的樣子。", "<h2>編輯分類</h2><p>關鍵字決定搜尋到什麼內容。</p>", "收藏的地點會留在地球上。在這裡可以整理、寫筆記，或匯出成一份參考檔。", "打開右側面板，看圖片、故事、來源連結，也能加入自己的書籍、電影和筆記。", "服飾、傳說、建築、神秘學……決定要查哪一類資料。最下面可以自己增減分類。", ">拖曳旋轉，滾輪縮放。滑過地區預覽，點擊看資料。</div><div id=", "地球上深藍色是此刻的夜晚，淡黃色帶是清晨（約 5 到 9 時），依太陽位置估算。", "鐵路與蒸汽船讓道路和城鎮連成網路，但還沒有高樓。工業化讓布料大量生產，服飾出現合身剪裁。", "道路、建築與所有城鎮都顯示，色彩更鮮明。汽車、飛機與網路讓文化快速交流，也孕育各種次文化。", "沒有鐵路公路與現代城鎮，地圖只保留大陸、海洋與主要城市。人們靠步行、畜力和帆船移動，衣料多是麻、羊毛與獸皮。", "道路與房屋隱藏，只留城市、城鎮與地區。莊園、城堡、朝聖與商路是生活重心，服飾依階級分明，常見羊毛、亞麻與絲綢。"],RTL=['ar','he','fa','ur'];
+const sel=$('#lang');
+sel.innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
+let MAP=new Map();const ORIG=new WeakMap();
+function nodes(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),a=[];let n;while(n=w.nextNode())if(n.nodeValue.trim())a.push(n);return a}
+let busy=false;
+function paint(root){
+  if(!MAP.size||busy)return;busy=true;
+  nodes(root).forEach(n=>{const o=ORIG.get(n)??n.nodeValue.trim();const v=MAP.get(o);
+    if(v&&n.nodeValue.trim()!==v){ORIG.set(n,o);n.nodeValue=n.nodeValue.replace(o,v)}});
+  root.querySelectorAll?.('[placeholder],[aria-label],[title]').forEach(e=>['placeholder','aria-label','title'].forEach(k=>{
+    const cur=e.getAttribute(k);if(cur==null)return;const o=e.dataset['o'+k.slice(0,3)]??cur;const v=MAP.get(o);
+    if(v&&cur!==v){e.dataset['o'+k.slice(0,3)]=o;e.setAttribute(k,v)}}));
+  busy=false;
+}
+function restore(){
+  nodes(document.body).forEach(n=>{const o=ORIG.get(n);if(o&&n.nodeValue.trim()!==o)n.nodeValue=o});
+  document.querySelectorAll('[data-opla],[data-oari],[data-otit]').forEach(e=>{
+    if(e.dataset.opla!=null)e.setAttribute('placeholder',e.dataset.opla);
+    if(e.dataset.oari!=null)e.setAttribute('aria-label',e.dataset.oari);
+    if(e.dataset.otit!=null)e.setAttribute('title',e.dataset.otit);});
+}
+async function batch(list,to){
+  const out=new Map(),chunks=[];let c=[],len=0;
+  list.forEach(x=>{if(len+x.length>900){chunks.push(c);c=[];len=0}c.push(x);len+=x.length+1});
+  if(c.length)chunks.push(c);
+  await Promise.all(chunks.map(async ch=>{
+    try{const r=await tr(ch.join('\n'),to,'zh-TW'),lines=r.split('\n');
+      if(lines.length===ch.length)ch.forEach((x,i)=>out.set(x,lines[i].trim()));
+      else await Promise.all(ch.map(async x=>{try{out.set(x,(await tr(x,to,'zh-TW')).trim())}catch{}}));
+    }catch{}}));
+  return out;
+}
+async function setLang(code,quiet){
+  const L=LANGS.find(l=>l[0]===code)||LANGS[0];
+  MY=L[2];MYT=L[0];
+  document.documentElement.lang=code;document.documentElement.dir=RTL.includes(L[2])?'rtl':'ltr';
+  try{localStorage.setItem('atlas-lang',code)}catch{}
+  sel.value=code;restore();MAP=new Map();
+  if(code==='zh-TW'){$('#lgst').textContent='';if(!quiet&&place)show(place);return}
+  let cache=null;try{cache=JSON.parse(localStorage.getItem('atlas-tr-'+code)||'null')}catch{}
+  if(cache)MAP=new Map(Object.entries(cache));
+  else{
+    $('#lgst').textContent='翻譯介面中…';
+    MAP=await batch(REG,code);
+    if(!MAP.size){$('#lgst').textContent='翻譯服務暫時連不上，介面維持中文。';return}
+    try{localStorage.setItem('atlas-tr-'+code,JSON.stringify(Object.fromEntries(MAP)))}catch{}
+  }
+  paint(document.body);$('#lgst').textContent='';
+  if(!quiet&&place)show(place);
+}
+sel.onchange=()=>setLang(sel.value);
+new MutationObserver(ms=>{if(!MAP.size||busy)return;
+  const r=new Set();ms.forEach(m=>{if(m.type==='characterData')r.add(m.target.parentNode||document.body);else m.addedNodes.forEach(n=>r.add(n.nodeType===1?n:n.parentNode||document.body))});
+  r.forEach(n=>n&&n.nodeType===1&&paint(n));
+}).observe(document.body,{childList:true,subtree:true,characterData:true});
+{let L=null;try{L=localStorage.getItem('atlas-lang')}catch{}
+ if(L&&L!=='zh-TW')setLang(L,true);else sel.value='zh-TW';}
+})();
+</script>
+<style>
+#vwrap{display:flex;align-items:center;gap:8px;width:100%;font-size:13px}
+#vol{flex:1;accent-color:#5a6b55}
+.pop [data-snd]{--c:#4f7f6b}
+</style>
+<script>
+(()=>{
+const q=s=>document.querySelector(s);
+q('#vol').value=Math.round(Snd.S.vol*100);
+q('#vol').oninput=e=>Snd.vol(e.target.value/100);
+document.querySelectorAll('[data-snd]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.snd;k==='music'?Snd.music(!Snd.S.music):Snd.sfx(!Snd.S.sfx);
+  if(k==='sfx'&&Snd.S.sfx)Snd.play('chime');});
+Snd.sync();
+const PICK=[['#dice','dice'],['#am','dawn'],['#pm','dusk'],['#save','chime'],['#go','tap'],['#favs','open'],['#help','open'],['#more','open'],['#close','shut']];
+addEventListener('pointerdown',e=>{
+  const t=e.target.closest('button,select,input[type=range],#legend button,.maplibregl-ctrl button');
+  if(!t)return;
+  Snd.unlock();
+  if(t.dataset.snd)return;
+  for(const [sel,snd] of PICK)if(t.matches(sel))return Snd.play(snd);
+  if(t.classList.contains('menu'))return Snd.play(t.classList.contains('open')?'shut':'open');
+  Snd.play('tap');
+},true);
+q('#era').addEventListener('change',()=>Snd.play('era'));
+q('#role').addEventListener('change',()=>Snd.play('tap'));
+q('#lang').addEventListener('change',()=>Snd.play('chime'));
+if(typeof liveMenus==='function'){const o=liveMenus;window.liveMenus=o;
+  new MutationObserver(()=>q('#mb-snd').classList.toggle('live',Snd.S.music)).observe(q('#bar'),{subtree:true,attributes:true,attributeFilter:['class']});}
+q('#mb-snd').classList.toggle('live',Snd.S.music);
+})();
+</script>
+</body></html>
