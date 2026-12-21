@@ -94,7 +94,7 @@ body.dark #dark{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.
 </head><body>
 <div id="intro" tabindex="0" role="button" aria-label="進入世界文化參考地圖">
 <canvas></canvas>
-<div class="vig"><div class="ttl"><h1>《世界文化參考地圖》</h1><p>點擊任意處進入</p></div></div>
+<div class="vig"><div class="ttl"><h1>《世界文化參考地圖》</h1><div class="sub">World Culture Atlas</div><p>點擊任意處進入</p></div></div>
 </div>
 <style>
 #intro{position:fixed;inset:0;z-index:10;background:#050403;cursor:pointer;touch-action:none;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
@@ -103,7 +103,7 @@ body.dark #dark{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.
 #intro .ttl{color:#f1efe4;text-align:center;text-shadow:0 0 14px #000,0 0 6px #000;transition:transform 2s cubic-bezier(.55,0,1,.5),opacity 2s,filter 2s}
 #intro .ttl.suck{transform:rotate(900deg) scale(.02);opacity:0;filter:blur(8px)}
 #intro h1{margin:0;font-weight:700;font-size:clamp(24px,4.5vw,54px);line-height:1.4;letter-spacing:.08em}
-#intro p{margin:6px 0 0;font-size:15px;opacity:.8}
+#intro p{margin:14px 0 0;font-size:15px;opacity:.8}
 body.emerge #map{animation:emerge 1.8s cubic-bezier(.15,.7,.2,1) both}
 body.emerge .box:not(.pop):not(#drawer):not(#toast){animation:rise 1s .7s both}
 @keyframes emerge{from{transform:scale(2.4) rotate(-16deg);filter:blur(16px) brightness(.2);opacity:.1}to{transform:none;filter:none;opacity:1}}
@@ -352,7 +352,9 @@ try{T=JSON.parse(localStorage.getItem('atlas-cats'))||{};mine=JSON.parse(localSt
 if(!Object.keys(T).length)T={...DEF};
 const color=k=>T[k]?.[2]||'#7b5a3c';
 let theme=Object.keys(T)[0],place=null,seq=0,spinning=true,busy=false;
-const name=['coalesce',['get','name:zh-Hant'],['get','name:zh'],['get','name']],empty={type:'FeatureCollection',features:[]};
+var MY='zh',MYT='zh-TW';
+const nameExpr=()=>['coalesce',...(MY==='zh'?['name:'+(MYT==='zh-CN'?'zh-Hans':'zh-Hant'),'name:zh']:['name:'+MY,'name:'+MYT]).map(k=>['get',k]),['get','name:latin'],['get','name']];
+const name=nameExpr(),empty={type:'FeatureCollection',features:[]};
 const om=(id,type,sl,paint,extra={})=>({id,type,source:'om','source-layer':sl,paint,...extra});
 const grid={type:'FeatureCollection',features:[]},line=c=>grid.features.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}});
 for(let x=-180;x<180;x+=15)line(Array.from({length:33},(_,i)=>[x,-80+i*5]));
@@ -379,13 +381,19 @@ const el=cls=>Object.assign(document.createElement('div'),{className:cls});
 const pin=new maplibregl.Marker({element:el('pin main'),anchor:'bottom'});
 const tip=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:14});
 
-const cache={},zh={},data={};
+const cache={},zh={},data={};let ne0=null;
+function reNames(){if(!ne0)return;const k=nekey().toUpperCase();
+  ne0.forEach(f=>{const q=f.properties;zh[q.ADM0_A3]=[q['NAME_'+k]||q.NAME_EN||q.NAME,q.NAME]})}
 async function getJSON(u){if(cache[u])return cache[u];const r=await fetch(u);if(!r.ok)throw Error(r.status);return cache[u]=await r.json()}
 const wiki=(lang,q,n=4)=>getJSON(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&variant=${MYT.toLowerCase()}&generator=search&gsrlimit=${n}&gsrsearch=${encodeURIComponent(q)}&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=max&piprop=thumbnail&pithumbsize=600`).then(d=>Object.values(d.query?.pages||{}).sort((a,b)=>a.index-b.index));
 const NE='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/';
+const NEL='ar bn de el en es fa fr he hi hu id it ja ko nl pl pt ru sv tr uk ur vi zh zht'.split(' ');
+function nekey(){const t=MY==='zh'?(MYT==='zh-CN'?'zh':'zht'):MY;return NEL.includes(t)?t:'en'}
 function info(p,id){
-  if(id==='c')return{name:p.NAME_ZHT||p.NAME,en:p.NAME,cc:p.ISO_A2_EH||p.ISO_A2};
-  const c=zh[p.adm0_a3]||[p.admin,p.admin];return{name:p.name_zht||p.name||c[0],en:p.name||c[1],country:c[0],cc:p.iso_a2};
+  const k=nekey().toUpperCase();
+  if(id==='c')return{name:p['NAME_'+k]||p.NAME_EN||p.NAME,en:p.NAME,cc:p.ISO_A2_EH||p.ISO_A2};
+  const c=zh[p.adm0_a3]||[p.admin,p.admin];
+  return{name:p['name_'+nekey()]||p.name_en||p.name||c[0],en:p.name||c[1],country:c[0],cc:p.iso_a2};
 }
 let hover=null,timer;
 function unhover(){clearTimeout(timer);if(hover)map.setFeatureState(hover,{h:false});hover=null;tip.remove()}
@@ -404,8 +412,8 @@ function areas(id,d,min,max){
   map.on('click',id,e=>{const f=data[id][e.features[0].id]||e.features[0];
     pin.setLngLat(e.lngLat).addTo(map);flyGeom(f.geometry,id==='c'?5.2:7);show(info(e.features[0].properties,id))});
 }
-const fail=()=>{$('#name').textContent='界線載入失敗';$('#sum').textContent='請下載檔案後用瀏覽器打開，並確認網路連線。'};
-map.on('load',async()=>{try{const d=await getJSON(NE+'ne_50m_admin_0_countries.geojson');d.features.forEach(f=>zh[f.properties.ADM0_A3]=[f.properties.NAME_ZHT||f.properties.NAME,f.properties.NAME]);areas('c',d,0,8);spin();regions()}catch{fail()}});
+const fail=()=>{if(place)return;$('#name').textContent='界線載入失敗';$('#sum').textContent='請下載檔案後用瀏覽器打開，並確認網路連線。'};
+map.on('load',async()=>{try{const d=await getJSON(NE+'ne_50m_admin_0_countries.geojson');ne0=d.features;reNames();areas('c',d,0,8);spin();regions()}catch{fail()}});
 let loading=false;
 async function regions(){
   if(map.getZoom()<4||data.a||loading||!data.c)return;loading=true;
@@ -458,12 +466,52 @@ async function search(){
     const b=d.boundingbox.map(Number);pushView();map.fitBounds([[b[2],b[0]],[b[3],b[1]]],{padding:PAD(),maxZoom:12,duration:1200});pin.setLngLat([+d.lon,+d.lat]).addTo(map);outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='搜尋暫時連不上'}
 }
 $('#go').onclick=search;$('#q').onkeydown=e=>e.key==='Enter'&&!e.isComposing&&search();
-$('#dice').onclick=()=>{
-  const id=data.a?'a':'c';if(!data[id])return;stop();theme=pick(Object.keys(T));
-  const f=pick(data[id]),g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
-  const ring=polys.map(p=>p[0]).sort((a,b)=>b.length-a.length)[0],xs=ring.map(c=>c[0]),ys=ring.map(c=>c[1]);
-  const b=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
-  pushView();map.fitBounds(b,{padding:PAD(),maxZoom:6,duration:1300});pin.setLngLat([(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]).addTo(map);outline(g);show(info(f.properties,id));
+function inRing(x,y,r){let c=false;
+  for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}
+  return c}
+function randPoint(g){
+  const b=mainBounds(g);if(!b)return null;
+  const rings=(g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).map(pp=>pp[0]).filter(Boolean);
+  for(let i=0;i<80;i++){
+    const x=b[0][0]+Math.random()*(b[1][0]-b[0][0]),y=b[0][1]+Math.random()*(b[1][1]-b[0][1]);
+    if(rings.some(r=>inRing(x,y,r)))return[x,y];
+  }
+  return[(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2];
+}
+function flyBounds(b,maxZoom,dur){
+  let cam=null;try{cam=map.cameraForBounds(b,{padding:PAD(),maxZoom})}catch{}
+  if(cam)map.flyTo({...cam,duration:dur||2600,curve:1.5,essential:true});
+  else map.fitBounds(b,{padding:PAD(),maxZoom,duration:dur||2600});
+}
+const LOCAL=a=>a&&(a.city||a.town||a.village||a.municipality||a.hamlet||a.suburb||a.city_district||a.county);
+let dicing=false;
+$('#dice').onclick=async()=>{
+  const id=data.a?'a':'c';if(!data[id]||dicing)return;
+  dicing=true;stop();theme=pick(Object.keys(T));
+  const f=pick(data[id]),g=f.geometry,b=mainBounds(g);
+  pushView();
+  if(b)flyBounds(b,5.5,1500);
+  outline(g);$('#name').textContent='抽籤中';$('#sum').textContent='正在找一個城鎮';
+  let hit=null;
+  for(let i=0;i<4&&!hit;i++){
+    const pt=randPoint(g);if(!pt)break;
+    try{const d=await getJSON(`${OSM}reverse?${OPT}&lat=${pt[1]}&lon=${pt[0]}&zoom=12`);
+      if(d&&!d.error&&LOCAL(d.address))hit=d;}catch{}
+    if(!hit)await new Promise(r=>setTimeout(r,1100));
+  }
+  if(hit){
+    const bb=hit.boundingbox?.map(Number);
+    outline(hit.geojson||null);
+    pin.setLngLat([+hit.lon,+hit.lat]).addTo(map);
+    if(bb)flyBounds([[bb[2],bb[0]],[bb[3],bb[1]]],12,2600);
+    else map.flyTo({center:[+hit.lon,+hit.lat],zoom:11,duration:2600,curve:1.5});
+    show(fromOSM(hit));
+  }else{
+    const c=b?[(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]:[0,0];
+    pin.setLngLat(c).addTo(map);show(info(f.properties,id));
+  }
+  dicing=false;
 };
 
 const TIME={am:['早餐 早市 晨間 日出','breakfast morning','早晨文化'],pm:['夜市 夜間 夜祭 傳說','night festival','夜晚文化']};
@@ -477,7 +525,7 @@ async function nearby(p,kz,ke,extra=''){
     for(const w of [...new Set([`${kz} ${extra}`.trim(),...kz.split(' ')])]){
       out=uniq(out.concat((await wiki(MY,`"${k}" ${w}`,6).catch(()=>[])).filter(x=>has(x,k))));if(out.length>=3)break}
     if(!out.length&&en)for(const w of [ke,ke.split(' ')[0]]){out=(await wiki('en',`"${en}" ${w}`,6).catch(()=>[])).filter(x=>has(x,en));if(out.length)break}
-    if(out.length)return{list:out.slice(0,4),note:i?`「${p.name}」沒有直接相關的條目，以下是${n}的資料。`:''};
+    if(out.length)return{list:out.slice(0,4),note:i?n:'',noteTip:i?'沒有找到這個地點的條目，以下改用上一層地區':''};
   }
   return{list:[],note:''};
 }
@@ -527,13 +575,16 @@ async function show(p){
   $('#sum').textContent=top?(top.extract||'').slice(0,90)+'…':'沒有找到條目，請換個分類。';
   const art=x=>`<article><h3>${esc(x.title)}</h3>${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="">`:''}<p>${esc((x.extract||'').slice(0,420))}</p><a href="${esc(x.fullurl)}" target="_blank" rel="noopener">閱讀全文與出處</a></article>`;
   const lsec=v=>{if(!v)return'';const n=(()=>{try{return new Intl.DisplayNames([MYT],{type:'language'}).of(v.lang)}catch{return v.lang}})();
-    return`<h3>當地語言資料（${esc(n)}）</h3><p>搜尋詞：${esc(v.name)}、${esc(v.kw)}。內容為機器翻譯，請對照原文。</p>${v.list.map(art).join('')||`<p>${v.failed?'翻譯服務暫時連不上。':'沒有找到直接相關的當地條目。'}</p>`}`};
+    return`<h3><span class="ui">當地語言資料</span>（${esc(n)}）</h3><p><span class="ui">搜尋詞</span>：${esc(v.name)}、${esc(v.kw)}　<span class="ui">內容為機器翻譯，請對照原文。</span></p>${v.list.map(art).join('')||`<p><span class="ui">${v.failed?'翻譯服務暫時連不上。':'沒有找到直接相關的當地條目。'}</span></p>`}`};
   if(tm)$('#tags').insertAdjacentHTML('beforeend',`<span class="tag">${TIME[tm][2]}</span>`);
-  const tl=tm?`<h3>${esc(p.name)}的${TIME[tm][2]}</h3><p>${esc(tv?.note)}</p>${tv?.list.map(art).join('')||'<p>沒有找到這個地區的資料。</p>'}${lsec(lt.value)}<p><button id="world">看世界各地的${TIME[tm][2]}</button></p><h3>${esc(theme)}</h3>`:'';
-  $('#body').innerHTML=`<h2>${esc(where)}・${esc(theme)}</h2>${tl}${lsec(l.value)}<h3>綜合資料</h3><p>${esc(a.value?.note)}</p><p><b>角色靈感（創作建議，非史實）</b><br>${esc(era||'任一時代')}的${esc(role||'旅人')}。檢查頭飾、衣著層次、腰帶、鞋履、隨身物、紋樣與三個主色。${era&&ERA[era]?`<br><b>時代狀況</b>：${esc(ERA[era].note)}`:''}<br>故事起點：${pick(['祖傳飾物突然出現陌生的紋樣。','節慶前夜，主持儀式的人失蹤了。','角色發現家鄉傳說的另一個版本。','陌生人認得角色衣服上的記號。'])}</p>
-  <div class="grid">${imgs.map(i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img src="${esc(i.thumburl)}" alt="${esc(i.title)}" title="${esc(i.title)}"></a>`).join('')||'沒有找到圖片。'}</div>
-  ${arts.map(art).join('')}<h3>地區概況</h3>${c.value?.map(art).join('')||'暫無資料'}
-  <p><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(full)}">到 Google 圖片找更多</a></p>`;
+  const tl=tm?`<h3>${esc(p.name)}<span class="ui">的${TIME[tm][2]}</span></h3><p>${esc(tv?.note)}</p>${tv?.list.map(art).join('')||'<p><span class="ui">沒有找到這個地區的資料。</span></p>'}${lsec(lt.value)}<p><button id="world"><span class="ui">看世界各地的${TIME[tm][2]}</span></button></p><h3><span class="ui">${esc(theme)}</span></h3>`:'';
+  $('#body').innerHTML=`<h2>${esc(where)}・<span class="ui">${esc(theme)}</span></h2>${tl}${lsec(l.value)}<h3><span class="ui">綜合資料</span></h3>${a.value?.note?`<p><span class="ui">${esc(a.value.noteTip)}</span>：${esc(a.value.note)}</p>`:''}<p><b><span class="ui">角色靈感</span></b><span class="ui">（創作建議，非史實）</span><br>
+  <span class="ui">設定</span>：<span class="ui">${esc(era||'任一時代')}</span>・<span class="ui">${esc(role||'旅人')}</span><br>
+  <span class="ui">繪圖檢查：頭飾、衣著層次、腰帶、鞋履、隨身物、紋樣與三個主色。</span>${era&&ERA[era]?`<br><b><span class="ui">時代狀況</span></b>：<span class="ui">${esc(ERA[era].note)}</span>`:''}<br>
+  <span class="ui">故事起點</span>：<span class="ui">${pick(['祖傳飾物突然出現陌生的紋樣。','節慶前夜，主持儀式的人失蹤了。','角色發現家鄉傳說的另一個版本。','陌生人認得角色衣服上的記號。'])}</span></p>
+  <div class="grid">${imgs.map(i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img src="${esc(i.thumburl)}" alt="${esc(i.title)}" title="${esc(i.title)}"></a>`).join('')||'<span class="ui">沒有找到圖片。</span>'}</div>
+  ${arts.map(art).join('')}<h3>地區概況</h3>${c.value?.map(art).join('')||'<span class="ui">暫無資料</span>'}
+  <p><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(full)}"><span class="ui">到 Google 圖片找更多</span></a></p>`;
   if(tm)$('#world').onclick=()=>culture(tm,true);
   const h=$('#body h2');
   if(theme.includes('構圖'))h.insertAdjacentHTML('afterend',guides);
@@ -555,7 +606,7 @@ function drawMarks(){
 }
 const web=u=>/^https?:/.test(u||'')?u:'';
 const card=m=>`<h3>${esc(m.title)}</h3>${m.img?`<img src="${esc(m.img)}" alt="">`:''}<p style="white-space:pre-wrap">${esc(m.text)}</p>${web(m.url)?`<a href="${esc(m.url)}" target="_blank" rel="noopener">開啟連結</a>`:''}`;
-const content=f=>`<h2>${esc(f.where)}・${esc(f.theme)}</h2>${(mine[f.where+'|'+f.theme]||[]).map(m=>`<article>${card(m)}</article>`).join('')}<p>${esc([f.era,f.role].filter(Boolean).join('、'))}</p><div class="grid">${f.imgs.map(i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img src="${esc(i.thumburl)}" alt="${esc(i.title)}"></a>`).join('')}</div>${f.links.map(l=>`<article><h3>${esc(l.title)}</h3><p>${esc(l.text)}</p><a href="${esc(l.url)}" target="_blank" rel="noopener">閱讀全文與出處</a></article>`).join('')}`;
+const content=f=>`<h2>${esc(f.where)}・<span class="ui">${esc(f.theme)}</span></h2>${(mine[f.where+'|'+f.theme]||[]).map(m=>`<article>${card(m)}</article>`).join('')}<p>${esc([f.era,f.role].filter(Boolean).join('、'))}</p><div class="grid">${f.imgs.map(i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img src="${esc(i.thumburl)}" alt="${esc(i.title)}"></a>`).join('')}</div>${f.links.map(l=>`<article><h3>${esc(l.title)}</h3><p>${esc(l.text)}</p><a href="${esc(l.url)}" target="_blank" rel="noopener">閱讀全文與出處</a></article>`).join('')}`;
 function openFav(f){
   stop();seq++;
   if(f.lng!=null){pin.setLngLat([f.lng,f.lat]).addTo(map);pin.getElement().innerHTML=icon(color(f.theme));map.flyTo({center:[f.lng,f.lat],zoom:5})}
@@ -567,7 +618,7 @@ function openFav(f){
 }
 function list(){
   seq++;$('#drawer').hidden=false;
-  $('#body').innerHTML=`<h2>收藏夾（${favs.length}）</h2><p><button id="out">匯出參考資料</button></p>`+(favs.map((f,i)=>`<article><button data-i="${i}">${f.imgs[0]?`<img src="${esc(f.imgs[0].thumburl)}" alt="" style="width:64px;height:64px;object-fit:cover;vertical-align:middle;margin-right:8px">`:''}${esc(f.where)}・${esc(f.theme)}</button></article>`).join('')||'<p>還沒有收藏。選一個地區後按「☆ 收藏」。</p>');
+  $('#body').innerHTML=`<h2><span class="ui">收藏夾</span>（${favs.length}）</h2><p><button id="out">匯出參考資料</button></p>`+(favs.map((f,i)=>`<article><button data-i="${i}">${f.imgs[0]?`<img src="${esc(f.imgs[0].thumburl)}" alt="" style="width:64px;height:64px;object-fit:cover;vertical-align:middle;margin-right:8px">`:''}${esc(f.where)}・${esc(f.theme)}</button></article>`).join('')||'<p>還沒有收藏。選一個地區後按「☆ 收藏」。</p>');
   $('#body').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openFav(favs[b.dataset.i]));
   $('#out').onclick=()=>{
     const html='<!doctype html><meta charset="utf-8"><title>我的參考收藏</title><style>body{max-width:760px;margin:auto;padding:16px;font-family:sans-serif;background:#f1f0dc}img{width:240px;margin:4px}</style>'+favs.map(f=>content(f)+`<p>筆記：${esc(f.note)}</p><hr>`).join('');
@@ -619,7 +670,7 @@ function editCats(rows=Object.entries(T).map(([k,v])=>[k,...v,k])){
     favs.forEach(f=>{const n=moved[f.theme];if(n){f.key=f.key.replace('|'+f.theme+'|','|'+n+'|');f.theme=n}});
     T=Object.fromEntries(r.map(([n,z,e,c])=>[n,[z||n,e||z||n,c]]));
     theme=moved[theme]||(T[theme]?theme:names[0]);
-    keep('atlas-cats',T);keep('atlas-mine',mine);store();drawMarks();legend();$('#drawer').hidden=true;if(place)show(place);
+    keep('atlas-cats',T);keep('atlas-mine',mine);store();drawMarks();legend();window.refreshLang?.();$('#drawer').hidden=true;if(place)show(place);
   };
 }
 legend();
@@ -636,7 +687,7 @@ select option{background:var(--cream)}
 @keyframes turn{to{transform:rotate(360deg)}}@keyframes fade{to{opacity:0;transform:translateY(16px) scale(.2)}}
 </style>
 <script>
-let ready=false,shade=false,timeMode='',MY='zh',MYT='zh-TW';
+let ready=false,shade=false,timeMode='';
 const isDark=()=>document.body.classList.contains('dark');
 function labels(){if(!ready)return;const d=isDark()||$('#satb').classList.contains('on');map.setPaintProperty('places','text-color',d?'#fff':'#2d3328');map.setPaintProperty('places','text-halo-color',d?'#1d241c':'#f1f0dc')}
 function setDark(on){document.body.classList.toggle('dark',on);$('#dark').textContent=on?'亮色':'暗色';if(typeof look==='function')look()}
@@ -674,7 +725,7 @@ async function culture(key,world){
   const res=await Promise.all(c.list.map(([t])=>wiki(MY,t,1).then(a=>a[0]).catch(()=>null)));
   const local=[];
   if(id!==seq)return;
-  $('#cl').innerHTML=(local.length?`<h3>${esc(place.name)}的相關條目</h3>`+local.map(w=>art(w,w.title,(w.extract||'').slice(0,200))).join('')+'<h3>世界各地</h3>':'')+c.list.map(([t,n],i)=>art(res[i],t,n)).join('');
+  $('#cl').innerHTML=(local.length?`<h3>${esc(place.name)}<span class="ui">的相關條目</span></h3>`+local.map(w=>art(w,w.title,(w.extract||'').slice(0,200))).join('')+'<h3>世界各地</h3>':'')+c.list.map(([t,n],i)=>art(res[i],t,n)).join('');
 }
 function offTime(){
   $('#am').classList.remove('on');$('#pm').classList.remove('on');showShade(false);
@@ -836,20 +887,43 @@ addEventListener('resize',()=>{if(!tour.hidden)place(si)});
 <script>
 // ===== 介面語言 =====
 (()=>{
-const LANGS=[["zh-TW", "中文（繁體）", "zh"], ["zh-CN", "中文（简体）", "zh"], ["en", "English", "en"], ["ja", "日本語", "ja"], ["ko", "한국어", "ko"], ["fr", "Français", "fr"], ["de", "Deutsch", "de"], ["es", "Español", "es"], ["pt", "Português", "pt"], ["it", "Italiano", "it"], ["ru", "Русский", "ru"], ["uk", "Українська", "uk"], ["pl", "Polski", "pl"], ["nl", "Nederlands", "nl"], ["sv", "Svenska", "sv"], ["da", "Dansk", "da"], ["fi", "Suomi", "fi"], ["cs", "Čeština", "cs"], ["hu", "Magyar", "hu"], ["ro", "Română", "ro"], ["el", "Ελληνικά", "el"], ["tr", "Türkçe", "tr"], ["ar", "العربية", "ar"], ["he", "עברית", "he"], ["fa", "فارسی", "fa"], ["hi", "हिन्दी", "hi"], ["bn", "বাংলা", "bn"], ["th", "ไทย", "th"], ["vi", "Tiếng Việt", "vi"], ["id", "Bahasa Indonesia", "id"], ["ms", "Bahasa Melayu", "ms"], ["tl", "Filipino", "tl"], ["sw", "Kiswahili", "sw"], ["mn", "Монгол", "mn"]],REG=["刪除", "插畫", "語言", "顏色", "音量", "身分", "筆記", "自轉", "戰士", "近代", "網址", "夜晚", "構圖", "抽籤", "祭司", "圖片", "衛星", "平民", "時代", "晝夜", "現代", "時間", "音效", "巫者", "亮色", "早晨", "儲存", "古代", "暗色", "貴族", "晨禮", "飲茶", "搜尋", "商人", "編輯", "旅人", "關閉", "日本語", "載入中", "上一步", "倪克斯", "厄俄斯", "未命名", "水燈節", "龍坡邦", "收藏夾", "下一步", "中世紀", "亡靈節", "次文化", "瓦拉納西", "開始使用", "身分不限", "搜尋地點", "綜合資料", "時代不限", "臺灣夜市", "操作音效", "地圖外觀", "☆ 收藏", "確定刪除", "挑選主題", "轉動地球", "背景音樂", "分類名稱", "儲存分類", "回收藏夾", "傳統服飾", "還原預設", "傳統建築", "世界各地", "夜晚文化", "移除收藏", "完整資料", "角色設定", "任一時代", "早晨文化", "抽籤探索", "時代狀況", "使用說明", "開啟連結", "構圖骨架", "廣播體操", "跳過教學", "百鬼夜行", "♪ 音樂開", "節慶 習俗", "中文關鍵字", "★ 已收藏", "哲學 思想", "歷史 由來", "查詢城鎮中", "翻找典籍中", "刪除此分類", "傳說 神話", "一千零一夜", "♪ 音樂關", "地區資料卡", "匯出參考資料", "我的參考收藏", "＋ 新增分類", "翻譯介面中…", "界線載入失敗", "中文（简体）", "閱讀更多 →", "✎ 編輯分類", "中文（繁體）", "先選一個地區。", "搜尋國家、城鎮", "點擊任意處進入", "民間信仰 巫術", "這裡查不到城鎮", "作家 文學作品", "閱讀全文與出處", "找不到這個地點", "文化象徵 紋樣", "搜尋暫時連不上", "','祭司':'", "','貴族':'", "風景畫 繪畫作品", "','平民':'", "世界文化參考地圖", "電影 取景地 場景", "寫下角色或故事筆記", "英文關鍵字（找圖用）", "藝術家 畫家 音樂家", "《世界文化參考地圖》", "進入世界文化參考地圖", "早餐 晨間 日出 儀式", "早餐 早市 晨間 日出", "希臘神話中的黎明女神。", "夜市 夜間 夜祭 傳說", "我的參考收藏.html", "希臘神話中的黑夜女神。", "夜市 夜間 祭典 傳說", "標題（書名、作者、片名）", "寮國古城清晨向僧侶布施。", "沒有找到這個地區的資料。", "印度恆河畔的晨浴與禮拜。", "伊斯蘭教在破曉時分的禮拜。", "換底圖、開關自轉與整體亮暗。", "到 Google 圖片找更多", "角色靈感（創作建議，非史實）", "日本傳說中妖怪於夜間成群出行。", "<b>已回到現在的地球</b>", "日本常見清晨聚集跟著廣播做操。", "泰國夜裡放水燈表達感恩與祈願。", "小吃、遊戲與人潮構成的夜間生活。", "瀏覽器無法儲存，請用「匯出」備份", "以一夜接一夜說故事串起的故事集。", "（翻譯暫時無法使用，以下為原文）", "墨西哥以祭壇、燭光與守夜紀念亡者。", "翻譯服務暫時連不上，介面維持中文。", "/>','巫者':'<path d=", "/>','近代':'<path d=", "/>','古代':'<path d=", "/>','現代':'<path d=", "/>','戰士':'<path d=", ">轉動地球</h2><div id=", "/>','中世紀':'<path d=", "還沒有收藏。選一個地區後按「☆ 收藏」。", "儲存失敗，可能是空間已滿，請先刪除一些圖片", "請下載檔案後用瀏覽器打開，並確認網路連線。", "切換後，介面和查到的資料都會改用那個語言。", "切換後，介面和查到的資料都會改用這個語言。", "/>','商人':'<circle cx=", "背景音樂和操作音效都在這裡開關，也能調音量。", "插畫或衛星底圖、自轉開關、亮暗切換都放在這裡。", "顯示此刻的日夜範圍，或查看各地的早晨與夜晚文化。", "背景音樂與操作音效都是即時合成的，關掉後完全靜音。", "沒有靈感時按這裡，隨機跳到一個地區，並換一個主題。", "華南與香港的早茶，一壺茶配點心，也是街坊交流的時間。", "顯示此刻地球的日夜範圍，也能查各地的早晨與夜晚文化。", "輸入國家、城市或城鎮名稱，地圖會飛過去並框出它的範圍。", "點一個地區後，這裡會顯示摘要和代表圖片，按☆就能收藏。", "選時代和身分，資料會跟著調整，地球也會變成那個時代的樣子。", "按住拖曳旋轉，滾輪縮放。放大後會出現省州，再放大就能點到城鎮。", "選時代和身分，查到的資料會跟著調整，地球也會變成那個時代的樣子。", "<h2>編輯分類</h2><p>關鍵字決定搜尋到什麼內容。</p>", "收藏的地點會留在地球上。在這裡可以整理、寫筆記，或匯出成一份參考檔。", "打開右側面板，看圖片、故事、來源連結，也能加入自己的書籍、電影和筆記。", "服飾、傳說、建築、神秘學……決定要查哪一類資料。最下面可以自己增減分類。", ">拖曳旋轉，滾輪縮放。滑過地區預覽，點擊看資料。</div><div id=", "地球上深藍色是此刻的夜晚，淡黃色帶是清晨（約 5 到 9 時），依太陽位置估算。", "鐵路與蒸汽船讓道路和城鎮連成網路，但還沒有高樓。工業化讓布料大量生產，服飾出現合身剪裁。", "道路、建築與所有城鎮都顯示，色彩更鮮明。汽車、飛機與網路讓文化快速交流，也孕育各種次文化。", "沒有鐵路公路與現代城鎮，地圖只保留大陸、海洋與主要城市。人們靠步行、畜力和帆船移動，衣料多是麻、羊毛與獸皮。", "道路與房屋隱藏，只留城市、城鎮與地區。莊園、城堡、朝聖與商路是生活重心，服飾依階級分明，常見羊毛、亞麻與絲綢。"],RTL=['ar','he','fa','ur'];
+const LANGS=[["zh-TW", "中文（繁體）", "zh"], ["zh-CN", "中文（简体）", "zh"], ["en", "English", "en"], ["ja", "日本語", "ja"], ["ko", "한국어", "ko"], ["fr", "Français", "fr"], ["de", "Deutsch", "de"], ["es", "Español", "es"], ["pt", "Português", "pt"], ["it", "Italiano", "it"], ["ru", "Русский", "ru"], ["uk", "Українська", "uk"], ["pl", "Polski", "pl"], ["nl", "Nederlands", "nl"], ["sv", "Svenska", "sv"], ["da", "Dansk", "da"], ["fi", "Suomi", "fi"], ["cs", "Čeština", "cs"], ["hu", "Magyar", "hu"], ["ro", "Română", "ro"], ["el", "Ελληνικά", "el"], ["tr", "Türkçe", "tr"], ["ar", "العربية", "ar"], ["he", "עברית", "he"], ["fa", "فارسی", "fa"], ["hi", "हिन्दी", "hi"], ["bn", "বাংলা", "bn"], ["th", "ไทย", "th"], ["vi", "Tiếng Việt", "vi"], ["id", "Bahasa Indonesia", "id"], ["ms", "Bahasa Melayu", "ms"], ["tl", "Filipino", "tl"], ["sw", "Kiswahili", "sw"], ["mn", "Монгол", "mn"]],REG=["：", "時間", "自轉", "設定", "搜尋", "現代", "網址", "構圖", "巫者", "暗色", "近代", "音量", "祭司", "筆記", "旅人", "晨禮", "亮色", "古代", "圖片", "編輯", "刪除", "早晨", "夜晚", "音效", "顏色", "語言", "商人", "時代", "抽籤", "貴族", "儲存", "插畫", "飲茶", "平民", "戰士", "衛星", "晝夜", "身分", "關閉", "次文化", "上一步", "下一步", "搜尋詞", "中世紀", "厄俄斯", "載入中", "抽籤中", "倪克斯", "日本語", "收藏夾", "未命名", "龍坡邦", "亡靈節", "水燈節", "跳過教學", "時代狀況", "任一時代", "還原預設", "廣播體操", "地圖外觀", "開始使用", "背景音樂", "☆ 收藏", "傳統建築", "百鬼夜行", "確定刪除", "開啟連結", "完整資料", "挑選主題", "搜尋地點", "傳統服飾", "世界各地", "暫無資料", "使用說明", "抽籤探索", "儲存分類", "角色設定", "瓦拉納西", "時代不限", "操作音效", "故事起點", "身分不限", "綜合資料", "早晨文化", "回收藏夾", "轉動地球", "臺灣夜市", "移除收藏", "分類名稱", "夜晚文化", "構圖骨架", "角色靈感", "傳說 神話", "♪ 音樂開", "歷史 由來", "刪除此分類", "節慶 習俗", "的夜晚文化", "查詢城鎮中", "哲學 思想", "翻找典籍中", "一千零一夜", "中文關鍵字", "♪ 音樂關", "的相關條目", "的早晨文化", "⤺ 上一層", "★ 已收藏", "地區資料卡", "我的參考收藏", "當地語言資料", "翻譯介面中…", "中文（简体）", "匯出參考資料", "✎ 編輯分類", "＋ 新增分類", "中文（繁體）", "界線載入失敗", "閱讀更多 →", "閱讀全文與出處", "搜尋暫時連不上", "這裡查不到城鎮", "正在找一個城鎮", "沒有找到圖片。", "點擊任意處進入", "找不到這個地點", "民間信仰 巫術", "文化象徵 紋樣", "先選一個地區。", "作家 文學作品", "搜尋國家、城鎮", "','戰士':'", "','祭司':'", "','商人':'", "','貴族':'", "','巫者':'", "世界文化參考地圖", "風景畫 繪畫作品", "','古代':'", "','近代':'", "','平民':'", "電影 取景地 場景", "寫下角色或故事筆記", "','中世紀':'", "藝術家 畫家 音樂家", "進入世界文化參考地圖", "（創作建議，非史實）", "英文關鍵字（找圖用）", "看世界各地的夜晚文化", "《世界文化參考地圖》", "看世界各地的早晨文化", "希臘神話中的黑夜女神。", "夜市 夜間 夜祭 傳說", "早餐 晨間 日出 儀式", "希臘神話中的黎明女神。", "夜市 夜間 祭典 傳說", "我的參考收藏.html", "早餐 早市 晨間 日出", "沒有找到這個地區的資料。", "寮國古城清晨向僧侶布施。", "標題（書名、作者、片名）", "印度恆河畔的晨浴與禮拜。", "伊斯蘭教在破曉時分的禮拜。", "祖傳飾物突然出現陌生的紋樣。", "陌生人認得角色衣服上的記號。", "角色靈感（創作建議，非史實）", "到 Google 圖片找更多", "內容為機器翻譯，請對照原文。", "換底圖、開關自轉與整體亮暗。", "日本傳說中妖怪於夜間成群出行。", "<b>已回到現在的地球</b>", "泰國夜裡放水燈表達感恩與祈願。", "角色發現家鄉傳說的另一個版本。", "節慶前夜，主持儀式的人失蹤了。", "日本常見清晨聚集跟著廣播做操。", "小吃、遊戲與人潮構成的夜間生活。", "瀏覽器無法儲存，請用「匯出」備份", "（翻譯暫時無法使用，以下為原文）", "以一夜接一夜說故事串起的故事集。", "墨西哥以祭壇、燭光與守夜紀念亡者。", "翻譯服務暫時連不上，介面維持中文。", "/>','近代':'<path d=", "/>','現代':'<path d=", ">轉動地球</h2><div id=", "/>','戰士':'<path d=", "/>','古代':'<path d=", "/>','巫者':'<path d=", "/>','中世紀':'<path d=", "還沒有收藏。選一個地區後按「☆ 收藏」。", "切換後，介面和查到的資料都會改用那個語言。", "切換後，介面和查到的資料都會改用這個語言。", "請下載檔案後用瀏覽器打開，並確認網路連線。", "/>','商人':'<circle cx=", "儲存失敗，可能是空間已滿，請先刪除一些圖片", "背景音樂和操作音效都在這裡開關，也能調音量。", "插畫或衛星底圖、自轉開關、亮暗切換都放在這裡。", "顯示此刻的日夜範圍，或查看各地的早晨與夜晚文化。", "沒有靈感時按這裡，隨機跳到一個地區，並換一個主題。", "背景音樂與操作音效都是即時合成的，關掉後完全靜音。", "顯示此刻地球的日夜範圍，也能查各地的早晨與夜晚文化。", "華南與香港的早茶，一壺茶配點心，也是街坊交流的時間。", "點一個地區後，這裡會顯示摘要和代表圖片，按☆就能收藏。", "輸入國家、城市或城鎮名稱，地圖會飛過去並框出它的範圍。", "選時代和身分，資料會跟著調整，地球也會變成那個時代的樣子。", "繪圖檢查：頭飾、衣著層次、腰帶、鞋履、隨身物、紋樣與三個主色。", "按住拖曳旋轉，滾輪縮放。放大後會出現省州，再放大就能點到城鎮。", "選時代和身分，查到的資料會跟著調整，地球也會變成那個時代的樣子。", "<h2>編輯分類</h2><p>關鍵字決定搜尋到什麼內容。</p>", "disabled>☆ 收藏</button><button id=", "收藏的地點會留在地球上。在這裡可以整理、寫筆記，或匯出成一份參考檔。", "打開右側面板，看圖片、故事、來源連結，也能加入自己的書籍、電影和筆記。", "服飾、傳說、建築、神秘學……決定要查哪一類資料。最下面可以自己增減分類。", ">拖曳旋轉，滾輪縮放。滑過地區預覽，點擊看資料。</div><div id=", "地球上深藍色是此刻的夜晚，淡黃色帶是清晨（約 5 到 9 時），依太陽位置估算。", "鐵路與蒸汽船讓道路和城鎮連成網路，但還沒有高樓。工業化讓布料大量生產，服飾出現合身剪裁。", "道路、建築與所有城鎮都顯示，色彩更鮮明。汽車、飛機與網路讓文化快速交流，也孕育各種次文化。", "沒有鐵路公路與現代城鎮，地圖只保留大陸、海洋與主要城市。人們靠步行、畜力和帆船移動，衣料多是麻、羊毛與獸皮。", "道路與房屋隱藏，只留城市、城鎮與地區。莊園、城堡、朝聖與商路是生活重心，服飾依階級分明，常見羊毛、亞麻與絲綢。"],RTL=['ar','he','fa','ur'];
 const sel=$('#lang');
 sel.innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
 let MAP=new Map();const ORIG=new WeakMap();
 function nodes(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),a=[];let n;while(n=w.nextNode())if(n.nodeValue.trim())a.push(n);return a}
 let busy=false;
+const CJK=/[\u3400-\u9fff]/;
+const CHROME='#bar,#legend,.pop,#card,#toast,#tour,#more,#close,#imute';
+function isUI(n){
+  const e=n.parentElement;if(!e)return false;
+  if(e.closest('.ui'))return true;
+  if(e.closest(CHROME))return true;
+  const d=e.closest('#drawer');
+  if(d&&!e.closest('article'))return ['SUMMARY','BUTTON','LABEL','H2','H3','H4','P','B','I','SMALL','DIV'].includes(e.tagName);
+  return false;
+}
+const pend=new Set();let pendT=null;
+function queue(o){if(o.length<=80&&CJK.test(o)){pend.add(o);clearTimeout(pendT);pendT=setTimeout(flush,450)}}
+async function flush(){
+  const list=[...pend];pend.clear();
+  if(!list.length||MYT==='zh-TW')return;
+  const add=await batch(list,MYT);if(!add.size)return;
+  add.forEach((v,k)=>{if(v&&v!==k)MAP.set(k,v)});
+  try{localStorage.setItem('atlas-tr-'+MYT,JSON.stringify(Object.fromEntries(MAP)))}catch{}
+  paint(document.body);
+}
 function paint(root){
   if(!MAP.size||busy)return;busy=true;
-  nodes(root).forEach(n=>{const o=ORIG.get(n)??n.nodeValue.trim();const v=MAP.get(o);
-    if(v&&n.nodeValue.trim()!==v){ORIG.set(n,o);n.nodeValue=n.nodeValue.replace(o,v)}});
-  root.querySelectorAll?.('[placeholder],[aria-label],[title]').forEach(e=>['placeholder','aria-label','title'].forEach(k=>{
-    const cur=e.getAttribute(k);if(cur==null)return;const o=e.dataset['o'+k.slice(0,3)]??cur;const v=MAP.get(o);
-    if(v&&cur!==v){e.dataset['o'+k.slice(0,3)]=o;e.setAttribute(k,v)}}));
-  busy=false;
+  try{
+    nodes(root).forEach(n=>{const o=ORIG.get(n)??n.nodeValue.trim();const v=MAP.get(o);
+      if(v&&n.nodeValue.trim()!==v){ORIG.set(n,o);n.nodeValue=n.nodeValue.replace(o,v)}
+      else if(!v&&isUI(n))queue(o);});
+    root.querySelectorAll?.('[placeholder],[aria-label],[title]').forEach(e=>['placeholder','aria-label','title'].forEach(k=>{
+      const cur=e.getAttribute(k);if(cur==null)return;const o=e.dataset['o'+k.slice(0,3)]??cur;const v=MAP.get(o);
+      if(v&&cur!==v){e.dataset['o'+k.slice(0,3)]=o;e.setAttribute(k,v)}
+      else if(!v&&CJK.test(o))queue(o)}));
+  }finally{busy=false}
 }
 function restore(){
   nodes(document.body).forEach(n=>{const o=ORIG.get(n);if(o&&n.nodeValue.trim()!==o)n.nodeValue=o});
@@ -873,21 +947,26 @@ async function setLang(code,quiet){
   const L=LANGS.find(l=>l[0]===code)||LANGS[0];
   MY=L[2];MYT=L[0];
   document.documentElement.lang=code;document.documentElement.dir=RTL.includes(L[2])?'rtl':'ltr';
+  try{if(ready)map.setLayoutProperty('places','text-field',nameExpr())}catch{}
   try{localStorage.setItem('atlas-lang',code)}catch{}
   sel.value=code;restore();MAP=new Map();
   if(code==='zh-TW'){$('#lgst').textContent='';if(!quiet&&place)show(place);return}
   let cache=null;try{cache=JSON.parse(localStorage.getItem('atlas-tr-'+code)||'null')}catch{}
   if(cache)MAP=new Map(Object.entries(cache));
-  else{
+  const want=[...new Set([...REG,...Object.keys(typeof T==='object'?T:{}),...Object.keys(typeof mine==='object'?mine:{}).map(k=>k.split('|')[1]).filter(Boolean)])];
+  const missing=want.filter(x=>x&&!MAP.has(x));
+  if(missing.length){
     $('#lgst').textContent='翻譯介面中…';
-    MAP=await batch(REG,code);
-    if(!MAP.size){$('#lgst').textContent='翻譯服務暫時連不上，介面維持中文。';return}
+    const add=await batch(missing,code);
+    if(!add.size&&!MAP.size){$('#lgst').textContent='翻譯服務暫時連不上，介面維持中文。';return}
+    add.forEach((v,k)=>MAP.set(k,v));
     try{localStorage.setItem('atlas-tr-'+code,JSON.stringify(Object.fromEntries(MAP)))}catch{}
   }
   paint(document.body);$('#lgst').textContent='';
   if(!quiet&&place)show(place);
 }
 sel.onchange=()=>setLang(sel.value);
+window.refreshLang=()=>{if(sel.value!=='zh-TW')setLang(sel.value,true)};
 new MutationObserver(ms=>{if(!MAP.size||busy)return;
   const r=new Set();ms.forEach(m=>{if(m.type==='characterData')r.add(m.target.parentNode||document.body);else m.addedNodes.forEach(n=>r.add(n.nodeType===1?n:n.parentNode||document.body))});
   r.forEach(n=>n&&n.nodeType===1&&paint(n));
@@ -990,4 +1069,13 @@ document.querySelectorAll('.menu').forEach(b=>b.onclick=e=>{
 });
 })();
 </script>
+<style>
+
+#intro .sub{display:block;font:500 clamp(12px,1.75vw,19px)/1.5 "Jost",system-ui,sans-serif;
+  letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;opacity:.9;margin-bottom:12px;
+  text-shadow:0 0 10px #000,0 0 24px #000,0 1px 2px #000}
+html:not([lang^="zh"]) #intro .sub{display:none}
+#intro .ttl.suck .sub{opacity:0}
+</style>
+
 </body></html>
