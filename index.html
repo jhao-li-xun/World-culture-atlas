@@ -27,6 +27,8 @@ h2,h3{margin:0 0 6px;font-family:"Noto Serif TC",serif}
 #close{position:sticky;top:0;z-index:5;display:block;margin:0 0 8px -4px;top:10px;padding:6px 16px;background:var(--cream);font-weight:700;box-shadow:0 3px 12px #0004}
 #close::before{content:"✕ "}
 #drawer::before{content:"";display:block;height:12px}
+#back{margin-left:6px;border-color:#3d7891;background:color-mix(in srgb,#3d7891 20%,var(--cream))}
+#back[hidden]{display:none}
 #bar{align-items:center;max-width:calc(100% - 210px)}
 .sbox{display:inline-flex;gap:6px;align-items:center;padding:3px;border-radius:10px;background:color-mix(in srgb,#3f6a45 14%,var(--cream))}
 #bar .menu{--c:#5a6b55}
@@ -338,7 +340,7 @@ return{
 <div class="pop box" id="m-snd" hidden><h4>音效</h4><p>背景音樂與操作音效都是即時合成的，關掉後完全靜音。</p><div class="slot"><button data-snd="music">背景音樂</button><button data-snd="sfx">操作音效</button><label id="vwrap">音量<input id="vol" type="range" min="0" max="100" aria-label="音量"></label></div></div>
 <div class="pop box" id="m-lang" hidden><h4>語言</h4><p>切換後，介面和查到的資料都會改用這個語言。</p><div class="slot"><select id="lang" aria-label="語言"></select><div id="lgst"></div></div></div>
 <nav id="legend" class="box"></nav>
-<section id="card" class="box"><img id="thumb" alt="" hidden><div><h2 id="name">轉動地球</h2><div id="sum">拖曳旋轉，滾輪縮放。滑過地區預覽，點擊看資料。</div><div id="tags"></div><button id="save" disabled>☆ 收藏</button></div></section>
+<section id="card" class="box"><img id="thumb" alt="" hidden><div><h2 id="name">轉動地球</h2><div id="sum">拖曳旋轉，滾輪縮放。滑過地區預覽，點擊看資料。</div><div id="tags"></div><button id="save" disabled>☆ 收藏</button><button id="back" hidden>⤺ 上一層</button></div></section>
 <button id="more" class="box">閱讀更多 →</button>
 <aside id="drawer" class="box" hidden><button id="close">關閉</button><div id="body">先選一個地區。</div></aside>
 <script>
@@ -399,7 +401,8 @@ function areas(id,d,min,max){
     timer=setTimeout(async()=>{try{const [w]=await wiki(MY,p.name,1);if(hover===mine&&w)tip.setHTML(`<b>${esc(p.name)}</b>${w.thumbnail?`<img src="${esc(w.thumbnail.source)}" alt="">`:''}<div>${esc((w.extract||'').slice(0,70))}…</div>`)}catch{}},450);
   });
   map.on('mouseleave',id,unhover);
-  map.on('click',id,e=>{pin.setLngLat(e.lngLat).addTo(map);outline(null);show(info(e.features[0].properties,id))});
+  map.on('click',id,e=>{const f=data[id][e.features[0].id]||e.features[0];
+    pin.setLngLat(e.lngLat).addTo(map);flyGeom(f.geometry,id==='c'?5.2:7);show(info(e.features[0].properties,id))});
 }
 const fail=()=>{$('#name').textContent='界線載入失敗';$('#sum').textContent='請下載檔案後用瀏覽器打開，並確認網路連線。'};
 map.on('load',async()=>{try{const d=await getJSON(NE+'ne_50m_admin_0_countries.geojson');d.features.forEach(f=>zh[f.properties.ADM0_A3]=[f.properties.NAME_ZHT||f.properties.NAME,f.properties.NAME]);areas('c',d,0,8);spin();regions()}catch{fail()}});
@@ -421,17 +424,38 @@ function mode(sat){
 }
 $('#art').onclick=()=>mode(false);$('#satb').onclick=()=>mode(true);
 
+const PAD=()=>innerWidth<=820||innerHeight<=520?{top:150,bottom:markHeight(),left:16,right:16}:{top:96,bottom:175,left:30,right:235};
+const markHeight=()=>Math.min(300,innerHeight*0.42);
+function mainBounds(g){
+  if(!g)return null;
+  const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:null;
+  if(!polys)return null;
+  let best=null,bestA=-1;
+  polys.forEach(pp=>{const r=pp[0];if(!r||!r.length)return;
+    let x0=180,y0=90,x1=-180,y1=-90;
+    r.forEach(c=>{if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<y0)y0=c[1];if(c[1]>y1)y1=c[1]});
+    const a=(x1-x0)*(y1-y0);if(a>bestA){bestA=a;best=[[x0,y0],[x1,y1]]}});
+  return best;
+}
+const views=[];
+function pushView(){stop();views.push({center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()});
+  if(views.length>12)views.shift();$('#back').hidden=false}
+$('#back').onclick=()=>{const v=views.pop();if(!v)return;stop();map.easeTo({...v,duration:1000});if(!views.length)$('#back').hidden=true};
+function flyGeom(g,maxZoom){const b=mainBounds(g);outline(g);if(!b)return;
+  pushView();map.fitBounds(b,{padding:PAD(),maxZoom:maxZoom||6,duration:1300})}
 const outline=g=>map.getSource('picked').setData(g?{type:'Feature',properties:{},geometry:g}:empty);
 const fromOSM=d=>{const n=d.name||d.display_name.split(',')[0];return{name:n,en:d.namedetails?.['name:en']||n,country:d.address?.country,cc:d.address?.country_code?.toUpperCase()}};
 const OSM='https://nominatim.openstreetmap.org/',OPT='format=jsonv2&polygon_geojson=1&addressdetails=1&namedetails=1&accept-language=${MYT}';
 map.on('click',async e=>{
   if(map.getZoom()<8)return;const ll=e.lngLat.wrap();pin.setLngLat(ll).addTo(map);$('#name').textContent='查詢城鎮中';
-  try{const d=await getJSON(`${OSM}reverse?${OPT}&lat=${ll.lat}&lon=${ll.lng}&zoom=${map.getZoom()>=12?13:10}`);if(d.error)throw 0;outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='這裡查不到城鎮'}
+  try{const d=await getJSON(`${OSM}reverse?${OPT}&lat=${ll.lat}&lon=${ll.lng}&zoom=${map.getZoom()>=12?13:10}`);if(d.error)throw 0;
+    outline(d.geojson);if(d.boundingbox){const b=d.boundingbox.map(Number);pushView();map.fitBounds([[b[2],b[0]],[b[3],b[1]]],{padding:PAD(),maxZoom:13,duration:1200})}
+    show(fromOSM(d))}catch{$('#name').textContent='這裡查不到城鎮'}
 });
 async function search(){
   const q=$('#q').value.trim();if(!q)return;stop();
   try{const [d]=await getJSON(`${OSM}search?${OPT}&limit=1&q=${encodeURIComponent(q)}`);if(!d){$('#name').textContent='找不到這個地點';return}
-    const b=d.boundingbox.map(Number);map.fitBounds([[b[2],b[0]],[b[3],b[1]]],{padding:60,maxZoom:12});pin.setLngLat([+d.lon,+d.lat]).addTo(map);outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='搜尋暫時連不上'}
+    const b=d.boundingbox.map(Number);pushView();map.fitBounds([[b[2],b[0]],[b[3],b[1]]],{padding:PAD(),maxZoom:12,duration:1200});pin.setLngLat([+d.lon,+d.lat]).addTo(map);outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='搜尋暫時連不上'}
 }
 $('#go').onclick=search;$('#q').onkeydown=e=>e.key==='Enter'&&!e.isComposing&&search();
 $('#dice').onclick=()=>{
@@ -439,7 +463,7 @@ $('#dice').onclick=()=>{
   const f=pick(data[id]),g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
   const ring=polys.map(p=>p[0]).sort((a,b)=>b.length-a.length)[0],xs=ring.map(c=>c[0]),ys=ring.map(c=>c[1]);
   const b=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
-  map.fitBounds(b,{padding:80,maxZoom:6});pin.setLngLat([(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]).addTo(map);outline(g);show(info(f.properties,id));
+  pushView();map.fitBounds(b,{padding:PAD(),maxZoom:6,duration:1300});pin.setLngLat([(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2]).addTo(map);outline(g);show(info(f.properties,id));
 };
 
 const TIME={am:['早餐 早市 晨間 日出','breakfast morning','早晨文化'],pm:['夜市 夜間 夜祭 傳說','night festival','夜晚文化']};
