@@ -991,8 +991,9 @@ function openFav(f){
     favs=favs.filter(x=>x!==f);store();drawMarks();mark();list();
   };
 }
+let favList=false; // 是否從收藏夾清單點進來
 function list(){
-  seq++;favOpen=null;hlHide();$('#drawer').hidden=false;
+  seq++;favOpen=null;favList=true;hlHide();$('#drawer').hidden=false;
   $('#body').innerHTML=`<h2><span class="ui">收藏夾</span>（${favs.length}）</h2><p><button id="out" class="ico ex">匯出參考資料</button></p>`+(favs.map((f,i)=>`<article class="favrow" style="--c:${esc(color(f.theme))}"><button data-i="${i}">${f.imgs[0]?`<img src="${esc(f.imgs[0].thumburl)}" alt="">`:'<i class="noimg"></i>'}<span class="ft"><b>${esc(f.where)}</b><em style="background:${esc(color(f.theme))}">${esc(f.theme)}</em>${f.marks?.length?`<em class="mk">螢光筆 ${f.marks.length}</em>`:''}</span></button></article>`).join('')||'<p>還沒有收藏。選一個地區後按「☆ 收藏」。</p>');
   $('#body').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openFav(favs[b.dataset.i]));
   $('#out').onclick=()=>{
@@ -1931,6 +1932,45 @@ html:not([lang^="zh"]) #intro .sub{display:none}
   ['touchend','touchcancel','pointerup'].forEach(k=>cv.addEventListener(k,()=>{
     if(document.body.classList.contains('mapping'))later(600)},{passive:true}));
   addEventListener('resize',()=>{if(!narrow())show()});
+})();
+</script>
+<script>
+// ===== 手機返回鍵／返回手勢：一次退出一層，不直接離開網頁 =====
+(()=>{
+  const $id=x=>document.getElementById(x),drawer=$id('drawer'),tour=$id('tour');
+  const phone=()=>innerWidth<=820||innerHeight<=520||matchMedia('(pointer: coarse)').matches;
+  // 由下到上：面板 → 收藏內容 → 選單 → 教學
+  const layers=()=>{
+    const a=[];
+    if(!drawer.hidden){a.push(()=>{drawer.hidden=true;hlHide()});if(favOpen&&favList)a.push(()=>list())}
+    if(!tour.hidden)a.push(()=>tour.querySelector('.skip').click());
+    else if(openPop)a.push(()=>closeMenu());
+    return a;
+  };
+  let cur=history.state?.atlas||0,armed=cur>0,pending=false,asked=false,t=null;
+  // 讓瀏覽紀錄的層數跟畫面上打開的層數一致
+  function sync(){
+    if(pending||!phone())return;
+    if(drawer.hidden)favList=false;
+    const want=armed?1+layers().length:cur;
+    if(want>cur)while(cur<want)history.pushState({atlas:++cur},'');
+    else if(want<cur){pending=true;history.go(want-cur);setTimeout(()=>{if(pending){pending=false;cur=history.state?.atlas||0;sync()}},600)}
+  }
+  const later=()=>{clearTimeout(t);t=setTimeout(sync,0)};
+  const o=new MutationObserver(later);
+  [drawer,tour,...document.querySelectorAll('.pop')].forEach(e=>o.observe(e,{attributes:true,attributeFilter:['hidden']}));
+  o.observe($id('body'),{childList:true});
+  addEventListener('click',()=>{if(phone()){if(!armed&&asked){asked=false;$id('toast').hidden=true}armed=true;later()}},true);
+  addEventListener('popstate',e=>{
+    const d=e.state?.atlas||0;cur=d;
+    if(pending){pending=false;later();return}
+    if(!phone())return;
+    let a=layers();
+    if(!d){armed=false;
+      if(!a.length){asked=true;toast('<b><span class="ui">再按一次返回就會離開網頁</span></b><span class="ui">想繼續看，點一下畫面就好。</span>');return}}
+    for(let n=0;(a=layers()).length>Math.max(0,d-1)&&n<5;n++)a.pop()();
+  });
+  later();
 })();
 </script>
 </body></html>
