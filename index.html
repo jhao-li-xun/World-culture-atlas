@@ -40,7 +40,7 @@ h2,h3{margin:0 0 6px;font-family:"Noto Serif TC",serif}
 #load .pb b{display:block;height:100%;width:0;background:#3f6a45;transition:width .2s}
 #load .pb[hidden]{display:none}
 
-@media (max-width:820px),(max-height:520px){#load{top:auto;bottom:calc(50% - 20px)}}
+#load{left:12px;top:auto;bottom:var(--lb,16px);translate:none;z-index:5;pointer-events:none}@media (max-width:820px){#load{left:50%;translate:-50% 0}}
 
 #bar,#legend,#card,#more,#toast{transition:opacity .32s ease,transform .32s ease}
 body.mapping #bar,body.mapping #legend,body.mapping #card,body.mapping #more,body.mapping #toast{
@@ -424,7 +424,7 @@ return{
 <button id="dice">抽籤</button>
 <button class="menu" id="mb-view" data-m="m-view">地圖外觀</button>
 <button class="menu" id="mb-time" data-m="m-time">時間</button>
-<button class="menu" id="mb-role" data-m="m-role">角色設定</button>
+<button class="menu" id="mb-role" data-m="m-role">時代與角色</button>
 <button id="favs">收藏夾</button>
 <button class="menu" id="mb-lang" data-m="m-lang">語言</button>
 <button class="menu" id="mb-snd" data-m="m-snd">音效</button>
@@ -435,7 +435,7 @@ return{
 </div>
 <div class="pop box" id="m-view" hidden><h4>地圖外觀</h4><p>換底圖、開關自轉與整體亮暗。</p><div class="slot"></div></div>
 <div class="pop box" id="m-time" hidden><h4>時間</h4><p>顯示此刻的日夜範圍，或查看各地的早晨與夜晚文化。</p><div class="slot"></div></div>
-<div class="pop box" id="m-role" hidden><h4>角色設定</h4><p>選時代和身分，資料會跟著調整，地球也會變成那個時代的樣子。</p><div class="slot"></div></div>
+<div class="pop box" id="m-role" hidden><h4>時代與角色</h4><p>從宇宙誕生選到現代，地球會變成那個時代的樣子，資料也換成當時的國家。身分會改變查到的內容。</p><div class="slot"></div></div>
 <div class="pop box" id="m-snd" hidden><h4>音效</h4><p>背景音樂與操作音效都是即時合成的，關掉後完全靜音。</p><div class="slot"><button data-snd="music">背景音樂</button><button data-snd="sfx">操作音效</button><label id="vwrap">音量<input id="vol" type="range" min="0" max="100" aria-label="音量"></label></div></div>
 <div class="pop box" id="m-lang" hidden><h4>語言</h4><p>切換後，介面和查到的資料都會改用這個語言。</p><div class="slot"><select id="lang" aria-label="語言"></select><div id="lgst"></div></div></div>
 <nav id="legend" class="box"></nav>
@@ -511,7 +511,7 @@ function getJSON(u){
 }
 let progN=0;
 function prog(txt,pct){
-  const el=document.getElementById('load');if(!el)return;
+  const el=document.getElementById('load');if(!el)return;{const c=document.getElementById('card')?.getBoundingClientRect();el.style.setProperty('--lb',(c?.height?Math.max(16,innerHeight-c.top+10):16)+'px')}
   if(txt===null){if(--progN<=0){progN=0;el.hidden=true}return}
   if(txt!==undefined){const bk=el.querySelector('.bk');if(!bk.firstChild)bk.innerHTML=BOOK;el.hidden=false;el.querySelector('.lt').textContent=txt}
   const pb=el.querySelector('.pb');
@@ -583,6 +583,7 @@ map.on('style.load',()=>{
 });
 let loading=false;
 async function regions(){
+  if(window.EraGlobe?.on())return;
   if(map.getZoom()<5||data.a||loading||!data.c)return;loading=true;
   try{const d=await geoFull().then(g=>g.a).catch(()=>getBig(NE+'ne_10m_admin_1_states_provinces.geojson','載入省州界線（首次較久，之後會記住）'));
     areas('a',d,4,8);unhover();map.setLayerZoomRange('c',0,4);map.setLayerZoomRange('cl',0,8)}catch{fail()}
@@ -596,7 +597,7 @@ const stop=()=>{spinning=false;$('#spin').classList.remove('on')};
 $('#spin').onclick=()=>{if(spinning){stop();map.stop()}else{spinning=true;$('#spin').classList.add('on');if(map.getZoom()>=3.5)map.easeTo({zoom:innerWidth<560?.9:2});else spin()}};
 function mode(sat){
   map.setLayoutProperty('sat','visibility',sat?'visible':'none');
-  $('#satb').classList.toggle('on',sat);$('#art').classList.toggle('on',!sat);labels();
+  $('#satb').classList.toggle('on',sat);$('#art').classList.toggle('on',!sat);labels();window.EraGlobe?.vis();
 }
 $('#art').onclick=()=>mode(false);$('#satb').onclick=()=>mode(true);
 
@@ -629,7 +630,7 @@ map.on('click',async e=>{
     show(fromOSM(d))}catch{$('#name').textContent='這裡查不到城鎮'}
 });
 async function search(){
-  const q=$('#q').value.trim();if(!q)return;stop();
+  const q=$('#q').value.trim();if(!q)return;stop();if(window.EraGlobe?.on()&&await EraGlobe.find(q))return;
   try{const [d]=await getJSON(`${OSM}search?${OPT()}&limit=1&q=${encodeURIComponent(q)}`);if(!d){$('#name').textContent='找不到這個地點';return}
     const b=d.boundingbox.map(Number);pushView();map.fitBounds([[b[2],b[0]],[b[3],b[1]]],{padding:PAD(),maxZoom:12,duration:1200});pin.setLngLat([+d.lon,+d.lat]).addTo(map);outline(d.geojson);show(fromOSM(d))}catch{$('#name').textContent='搜尋暫時連不上'}
 }
@@ -684,6 +685,7 @@ const readyDraw=()=>{
 setTimeout(function go(){if(ne0&&!nextDraw)readyDraw();if(!nextDraw&&!navigator.connection?.saveData)setTimeout(go,3000)},4000);
 ['pointerenter','focus','touchstart'].forEach(k=>$('#dice').addEventListener(k,()=>{if(!nextDraw)nextDraw=makeDraw()},{passive:true}));
 $('#dice').onclick=async()=>{
+  if(window.EraGlobe?.dice())return;
   if(dicing)return;
   let d=nextDraw;nextDraw=draw2;draw2=null;if(!d||d.lang!==MYT||!T[d.theme])d=makeDraw();if(!d)return;
   dicing=true;stop();theme=d.theme;
@@ -818,8 +820,9 @@ async function localSearch(p,kz,th=theme){
   const imgs=await imgP;
   return{lang,name,kw,list,imgs};
 }
-function legend(){$('#legend').innerHTML=Object.keys(T).map(k=>`<button data-k="${esc(k)}" class="${k===theme?'on':''}"><i style="background:${esc(T[k][2])}"></i>${esc(k)}</button>`).join('')+'<button id="editcats">✎ 編輯分類</button>'}
+function legend(){$('#legend').innerHTML=Object.keys(T).filter(k=>!window.EraGlobe||EraGlobe.cat(k)).map(k=>`<button data-k="${esc(k)}" class="${k===theme?'on':''}"><i style="background:${esc(T[k][2])}"></i>${esc(k)}</button>`).join('')+'<button id="editcats">✎ 編輯分類</button>'}
 async function show(p){
+  if(window.EraGlobe?.on())return EraGlobe.show(p);
   place=p;current=null;$('#save').disabled=true;pin.getElement().innerHTML=icon(color(theme));const id=++seq,[kz,ke]=T[theme],era=$('#era').value,role=$('#role').value,where=p.country&&p.country!==p.name?p.country+' '+p.name:p.name;
   favOpen=null;hlHide();
   legend();$('#name').textContent=where;$('#sum').textContent='翻找典籍中';$('#thumb').hidden=true;
@@ -1038,7 +1041,7 @@ document.addEventListener('click',e=>{
 });
 function charSheet(where,era,role){
   const eras=Object.keys(ERA).filter(Boolean);
-  const E=era||rnd(eras), R=role||rnd(['貴族','平民','祭司','戰士','商人','巫者','工匠','醫者','說書人','船員']);
+  const E=ERA[era]?era||'現代':'現代', R=role||rnd(['貴族','平民','祭司','戰士','商人','巫者','工匠','醫者','說書人','船員']);
   const pal=rnd(CH_PAL), row=(k,v)=>`<div class="cr"><span class="ck"><span class="ui">${k}</span></span><span class="cv"><span class="ui">${esc(v)}</span></span></div>`;
   chrHTML=`<div class="chr">
   <p class="chh"><b><span class="ui">角色靈感</span></b><span class="ui">（創作建議，非史實；選取文字可用螢光筆標註）</span>
@@ -1499,7 +1502,7 @@ function editCats(rows=Object.entries(T).map(([k,v])=>[k,...v,k])){
 }
 legend();
 $('#legend').onclick=e=>{if(e.target.closest('#editcats')){seq++;editCats();return}const k=e.target.closest('button')?.dataset.k;if(k){theme=k;legend();place&&show(place)}};
-$('#era').onchange=$('#role').onchange=()=>place&&show(place);
+$('#role').onchange=()=>place&&show(place);$('#era').onchange=()=>EraGlobe.change();
 $('#more').onclick=()=>$('#drawer').hidden=false;$('#close').onclick=()=>$('#drawer').hidden=true;
 </script><style>
 body.dark{--cream:#202a23;--ink:#e9e7d5;--blue:#23414c;background:#0c110e}
@@ -1587,7 +1590,7 @@ var ERA={
 '近代':{c:['#93ab86','#6f9468','#d3cbb0','#9bbbc5','#dbd0a6','#eceee6'],roads:1,houses:0,towns:1,places:['continent','ocean','sea','island','city','town','state','province','village'],sat:[-.2,4,.96,0],grid:['#efe8cf',.26],sky:['#9fbcc8','#dfe6dc'],note:'鐵路與蒸汽船讓道路和城鎮連成網路，但還沒有高樓。工業化讓布料大量生產，服飾出現合身剪裁。'},
 '現代':{c:['#7bb077','#5c9a5c','#d9d5c8','#8fc2d6','#e3d8a8','#f2f5f3'],roads:1,houses:1,towns:1,places:null,sat:[.15,0,1,.05],grid:['#ffffff',.25],sky:['#6fa8dc','#cfe4f2'],note:'道路、建築與所有城鎮都顯示，色彩更鮮明。汽車、飛機與網路讓文化快速交流，也孕育各種次文化。'}};
 function look(){
-  if(!ready)return;
+  if(!ready||window.EraGlobe?.look())return;
   const e=ERA[$('#era').value]||ERA[''],on=isDark(),c=on?e.c.map((h,i)=>mixHex(h,i===3?'#0a1822':'#0d1410',.6)):e.c;
   map.setPaintProperty('bg','background-color',c[0]);
   map.setPaintProperty('wood','fill-color',['match',['get','class'],'wood',c[1],'sand',c[4],'ice',c[5],c[0]]);
@@ -1601,14 +1604,13 @@ function look(){
 }
 let toastT;
 function toast(h){const t=$('#toast');t.innerHTML=h;t.hidden=false;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.hidden=true,500)},7000)}
-$('#era').addEventListener('change',()=>{look();const v=$('#era').value,e=ERA[v];toast(v?`<b>${v}的地球</b>${esc(e.note)}`:'<b>已回到現在的地球</b>')});
 const IC={
 era:{'':'<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>','古代':'<path d="M3 9l9-5 9 5zM5 9v10M9.500 9v10M14.500 9v10M19 9v10M3 21h18"/>','中世紀':'<path d="M4 21V7h3v3h3V7h4v3h3V7h3v14zM10 21v-4a2 2 0 0 1 4 0v4"/>','近代':'<path d="M5 16V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10zM5 11h14M8 20l-2 2M16 20l2 2M9 16h.01M15 16h.01"/>','現代':'<path d="M5 21V9h6v12M11 21V3h8v18M3 21h18M14 7h2M14 11h2M14 15h2M7 12h2M7 16h2"/>'},
 role:{'':'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>','貴族':'<path d="M3 8l4 4 5-7 5 7 4-4-2 12H5z"/>','平民':'<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>','祭司':'<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/>','戰士':'<path d="M14.500 3.500L20 3l-.5 5.500L9 19l-4-4zM4 20l3-3M13 16l4 4"/>','商人':'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h5a2 2 0 0 1 0 4H9"/>','巫者':'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'}};
 const svgUrl=b=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+b+'</svg>')+'")';
 [['era','#9a7b3c'],['role','#b5577e']].forEach(([id,col])=>{
   const sel=$('#'+id),w=document.createElement('span');w.className='sel';w.style.setProperty('--c',col);sel.before(w);w.append(sel);
-  const upd=()=>w.style.setProperty('--i',svgUrl(IC[id][sel.value]));upd();sel.addEventListener('change',upd);
+  const upd=()=>w.style.setProperty('--i',svgUrl(IC[id][sel.value]||IC.era['古代']));upd();sel.addEventListener('change',upd);
 });
 </script>
 <style>
@@ -1667,7 +1669,7 @@ const STEPS=[
 {el:'#legend',t:'挑選主題',d:'服飾、傳說、建築、神秘學……決定要查哪一類資料。最下面可以自己增減分類。'},
 {el:'#mb-view',open:'m-view',t:'地圖外觀',d:'插畫或衛星底圖、自轉開關、亮暗切換都放在這裡。'},
 {el:'#mb-time',open:'m-time',t:'時間',d:'顯示此刻地球的日夜範圍，也能查各地的早晨與夜晚文化。'},
-{el:'#mb-role',open:'m-role',t:'角色設定',d:'選時代和身分，查到的資料會跟著調整，地球也會變成那個時代的樣子。'},
+{el:'#mb-role',open:'m-role',t:'時代與角色',d:'從宇宙誕生選到現代，地球會變成當時的樣子。再選身分，查到的資料也會跟著換。'},
 {el:'#mb-lang',open:'m-lang',t:'語言',d:'切換後，介面和查到的資料都會改用那個語言。'},
 {el:'#mb-snd',open:'m-snd',t:'音效',d:'背景音樂和操作音效都在這裡開關，也能調音量。'},
 {el:'#card',t:'地區資料卡',d:'點一個地區後，這裡會顯示摘要和代表圖片，按☆就能收藏。'},
@@ -1933,6 +1935,597 @@ html:not([lang^="zh"]) #intro .sub{display:none}
     if(document.body.classList.contains('mapping'))later(600)},{passive:true}));
   addEventListener('resize',()=>{if(!narrow())show()});
 })();
+</script>
+<style>
+#tl{position:fixed;z-index:5;left:478px;right:240px;max-width:600px;margin:0 auto;bottom:14px;display:flex;align-items:center;gap:8px;padding:8px 12px}
+#tl[hidden]{display:none}#tl .m{flex:1;min-width:0;text-align:center;line-height:1.35}#tl b{display:block;font-size:16px}#tl small{opacity:.8}#tl input{width:100%;margin:4px 0 0;accent-color:#9a7b3c}#tl button{padding:6px 10px;white-space:nowrap}
+body.paper #map::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;mix-blend-mode:multiply;background:radial-gradient(ellipse at center,#fff0 48%,#b98f4a55 78%,#5a3a1477),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .16 0 0 0 .55 -.08'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E")}
+body.paper{background:#d9c79a}body.dark.paper{background:#1a140b}body[data-eg=cos]{background:#03040a}body[data-eg=ear]{background:#1c0d08}
+.ewhen{margin:-6px 0 10px;padding:8px 12px;border-left:4px solid #9a7b3c;background:color-mix(in srgb,#9a7b3c 16%,transparent);border-radius:0 8px 8px 0}
+.etab{margin-bottom:12px}#eraM a{position:relative}#eraM small{position:absolute;left:4px;bottom:6px;background:#000a;color:#fff;padding:0 6px;border-radius:6px;font-size:11px}
+#dera,#rega{width:100%;margin-top:6px}#dera::before,#rega::before{all:unset;content:'✕ '}#dera.on::before,#rega.on::before{content:'✓ '}
+body.dark.paper #map::after{opacity:.4}
+body:has(#drawer:not([hidden])) #tl{z-index:1}@media (min-width:1280px){body:has(#drawer:not([hidden])) #tl{right:492px}}@media (max-width:1279px){body:has(#drawer:not([hidden])) #tl{visibility:hidden}}#m-role .slot>*{max-width:100%;box-sizing:border-box}#m-role .sel{min-width:0}#m-role select{max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}#m-role .sel:has(#era),#m-role #era{width:100%}
+#sky{position:fixed;inset:0;z-index:0;background:#03040a;touch-action:none;cursor:grab;overflow:hidden;outline:none}#sky[hidden]{display:none}#sky.g{cursor:grabbing}#sky.in{animation:skyin .9s ease both}@keyframes skyin{from{opacity:0}}
+#sky canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#sky.flat{background:radial-gradient(circle at 60% 40%,#2a2450,#03040a 70%)}
+#sky .lb button{position:absolute;left:0;top:0;margin:-14px 0 0 -14px;display:flex;align-items:center;gap:6px;border:0;background:none;color:#fff;font:inherit;font-size:15px;padding:4px;cursor:pointer;text-shadow:0 0 6px #000,0 1px 3px #000;visibility:hidden;white-space:nowrap}
+#sky .lb i{width:12px;height:12px;margin:4px;border:2px solid #fff;border-radius:50%;background:#fff5;box-shadow:0 0 10px #fff9;flex:0 0 auto}#sky .lb button:hover,#sky .lb button:focus-visible{text-decoration:underline;outline:none}#sky .lb button:hover i{background:#fff}
+#sky .lb span{background:#060812b0;border-radius:7px;padding:2px 8px}#sky .ht{position:absolute;left:0;right:0;top:calc(var(--top,60px) + 150px);margin:0 auto;width:fit-content;max-width:80vw;padding:7px 14px;border-radius:9px;background:#060812b0;color:#fff;font-size:14px;text-align:center;pointer-events:none;opacity:0}#sky.in .ht{animation:skyht 7s ease both}@keyframes skyht{12%,80%{opacity:1}to{opacity:0}}#sky.g .ht{visibility:hidden}@media (min-width:821px){#sky .ht{top:128px}}#body .tw{display:flex;flex-wrap:wrap;gap:6px}body.cosmos #map{visibility:hidden}.lo.hit{outline:3px solid #9a7b3c;outline-offset:4px;border-radius:8px}.twd{font-size:1.06em}#body .tw button{font:inherit;padding:5px 11px;border-radius:8px;border:1px solid #9a7b3c;background:color-mix(in srgb,#9a7b3c 14%,transparent);color:inherit;cursor:pointer}
+@media (min-width:1121px) and (min-height:521px){body.era-on #toast{left:478px;right:240px;margin:0 auto;translate:none;bottom:112px;max-width:600px}}@media (min-width:821px) and (max-width:1120px){body.era-on #toast{bottom:auto;top:130px}}
+@media (max-width:1120px){#tl{left:14px;right:14px;bottom:196px}}
+@media (max-width:820px),(max-height:520px){#tl{left:8px;right:8px;max-width:none;width:auto;bottom:auto;top:calc(var(--top) + 54px);padding:6px 8px}#tl b{font-size:14px}#tl small{font-size:12px}#tl .x{padding:6px 8px}body.era-on #toast{top:calc(var(--top) + 140px)}}
+body.mapping #tl{opacity:0;pointer-events:none}#tl{transition:opacity .25s}
+</style>
+<script>
+// ===== 宇宙天空：地球誕生以前，整個畫面就是宇宙，拖曳或移動滑鼠環視 =====
+const Sky=(()=>{
+let el,cv,gl,lab,raf=0,mode=-1,items=[],onPick=null,P={},tex={},buf=null,count=0,yaw=0,pitch=0,fov=75,vy=0,vp=0,mx=0,my=0,ox=0,oy=0,touched=false,t0=0,last=0,slow=0,q=1,seen='';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,D=Math.PI/180;
+const dir=(y,p)=>[Math.sin(y*D)*Math.cos(p*D),Math.sin(p*D),Math.cos(y*D)*Math.cos(p*D)];
+const CAM=[0,.62,-2.7]; // 太陽系：從圓盤斜上方看
+const NOISE=`precision highp float;
+float h(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n(p);p=p*2.03+vec3(7.1,3.7,5.3);a*=.5;}return s;}
+`;
+const QV='attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
+// 先把星雲畫進一張全天圖，之後每一格只要查圖，手機也跑得動
+const BAKE=NOISE+`varying vec2 v;uniform float m;
+void main(){float y=v.x*3.14159265,p=v.y*1.57079633;vec3 d=vec3(sin(y)*cos(p),sin(p),cos(y)*cos(p));
+vec3 w=vec3(fb(d*2.1+3.),fb(d*2.1+11.),fb(d*2.1+23.));float a=fb(d*3.+w*2.2),b=fb(d*5.5+w*1.4+31.),r=1.-abs(2.*fb(d*2.6+w*1.6+50.)-1.);vec3 c;
+if(m<.5){c=mix(vec3(.22,.02,.01),vec3(1.,.36,.06),smoothstep(.3,.75,a));c=mix(c,vec3(1.,.85,.5),smoothstep(.55,.85,b)*.8);}
+else if(m<1.5){float k=fb(d*9.+w*.8)*.62+fb(d*24.)*.38;c=mix(vec3(.05,.13,.34),vec3(.27,.5,.68),smoothstep(.3,.45,k));c=mix(c,vec3(.94,.78,.45),smoothstep(.44,.54,k));c=mix(c,vec3(.8,.3,.1),smoothstep(.54,.68,k));c*=.8;}
+else if(m<2.5){float f=pow(r,7.);c=vec3(.008,.012,.035)+vec3(.10,.16,.42)*f*1.5*smoothstep(.25,.7,b)+vec3(.30,.12,.42)*pow(max(a-.42,0.)*2.4,2.)*.7;}
+else if(m<3.5){float f=pow(r,5.);c=vec3(.007,.009,.024)+vec3(.09,.10,.26)*f*smoothstep(.35,.75,a)+vec3(.24,.08,.16)*pow(max(b-.48,0.)*3.,2.)*.6;}
+else{float f=pow(r,4.);c=vec3(.012,.010,.018)+vec3(.30,.15,.08)*f*smoothstep(.35,.8,a)*.75+vec3(.05,.10,.17)*smoothstep(.45,.8,b)*.5;}
+gl_FragColor=vec4(c,1.);}`;
+const BG=NOISE+`varying vec2 v;uniform sampler2D s;uniform float m,t;uniform vec2 z;uniform vec3 R,U,F,C;
+void main(){vec3 d=normalize(F+R*v.x*z.x+U*v.y*z.y);vec2 q=vec2(atan(d.x,d.z)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.14159265+.5);vec3 c=texture2D(s,q).rgb;
+if(m<.5){float a=acos(clamp(d.z,-1.,1.)),l=log(a+.02);vec2 o=normalize(d.xy+1e-5);
+ float g=n(vec3(o*3.5,l*2.2-t*.35))*.6+n(vec3(o*8.,l*4.5-t*.7))*.4,ray=pow(n(vec3(o*9.,t*.12)),2.);
+ c*=.35+g*1.1;c+=vec3(1.,.45,.12)*smoothstep(.45,.9,g)*.55;c+=vec3(1.,.72,.35)*ray*exp(-a*1.5)*1.2;c+=vec3(1.,.9,.7)*exp(-a*3.2)*1.5+vec3(1.)*exp(-a*a*60.)*1.6;}
+else if(m<1.5){float f=n(d*2.2+vec3(0.,t*.05,t*.03));c*=.72+.5*f;c+=vec3(.9,.6,.32)*.12*f;}
+else if(m>3.5&&abs(d.y)>1e-4){float k=-C.y/d.y;if(k>0.){vec3 p=C+d*k;float r=length(p.xz);if(r>.16&&r<7.){float a=atan(p.z,p.x)+t*.09/pow(r,1.5);vec2 e=vec2(cos(a),sin(a));
+ float g=n(vec3(e*3.,r*7.))*.5+n(vec3(e*9.,r*22.))*.3+n(vec3(e*26.,r*50.))*.2,b=.5+.5*sin(r*17.+n(vec3(e*2.,r*3.))*2.5);
+ float x=(.35+.65*b)*(.3+g)*smoothstep(.16,.4,r)*exp(-r*.62)*min(1.,.35/(abs(d.y)+.16));x*=1.-.85*smoothstep(.05,.0,abs(r-1.35));x*=1.-.7*smoothstep(.04,.0,abs(r-2.1));
+ vec3 h2=mix(vec3(1.,.80,.50),vec3(.62,.30,.17),smoothstep(.2,1.5,r));h2=mix(h2,vec3(.28,.30,.42),smoothstep(1.6,4.,r));c=c*(1.-min(x,.75))+h2*x*1.7;}}}
+gl_FragColor=vec4(c,1.);}`;
+// 星星、星系、太陽與行星：一批會面向觀看者的小方片
+const SV=`attribute vec3 p;attribute vec2 k;attribute vec4 g;attribute vec3 c;uniform vec3 R,U,F,C;uniform vec2 z;uniform float t,px,m;varying vec2 v;varying vec3 vc;varying float ty,sd;varying vec2 sun;
+void main(){v=k;vc=c;ty=g.x;sd=g.w;float s=g.y;vec3 d=p;sun=vec2(0.);
+if(g.x>5.5&&g.x<6.5){float f=fract(g.z+t*.035*(.5+g.w)),a=f*f*3.;d=vec3(p.xy*sin(a),cos(a));s*=.25+f*2.;vc*=smoothstep(0.,.08,f)*(1.-smoothstep(.7,1.,f));}
+else if(m>3.5&&g.x>3.5){float r=length(p.xz),a=r>.01?t*.09/pow(r,1.5):0.;d=vec3(p.x*cos(a)-p.z*sin(a),p.y,p.x*sin(a)+p.z*cos(a));vec3 w=d-C;float l=length(w);vec3 e=normalize(-d+1e-5);sun=vec2(dot(e,R),dot(e,U));s/=l;d=w/l;}
+if(g.x<1.5)vc*=.72+.28*sin(t*(.6+g.w*2.)+g.w*40.);
+float w=dot(d,F);if(w<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
+float S=max(s,px*(g.x<.5?1.1:1.6));vc*=g.x<.5?min(1.,.35+s/S):1.;
+gl_Position=vec4((vec2(dot(d,R),dot(d,U))/w+k*S)/z,0.,1.);}`;
+const SF=NOISE+`varying vec2 v;varying vec3 vc;varying float ty,sd;varying vec2 sun;uniform float t;
+void main(){float r=length(v);if(r>1.)discard;float a=0.;vec3 c=vc;
+if(ty<.5||(ty>5.5&&ty<6.5)){c*=exp(-r*r*5.)*(1.-r);}
+else if(ty<1.5){float s=exp(-abs(v.x)*42.)*exp(-abs(v.y)*3.6)+exp(-abs(v.y)*42.)*exp(-abs(v.x)*3.6);c=c*(exp(-r*7.)*.8+s*.75)*(1.-r)+vec3(1.)*exp(-r*r*420.);}
+else if(ty<3.5){float o=sd*6.283,q=ty<2.5?.42+.5*fract(sd*7.3):.2+.6*fract(sd*5.1);vec2 e=mat2(cos(o),-sin(o),sin(o),cos(o))*v;e.y/=q;float R1=length(e);if(R1>1.)discard;float th=atan(e.y,e.x),big=step(9.,sd);
+ if(ty<2.5){float L=log(R1+.03),w=th*2.+L*6.2-t*.02+(n(vec3(e*5.,sd))-.5)*1.7;float arm=pow(.5+.5*cos(w),1.6),d2=pow(.5+.5*cos(w+1.05),5.);float cl=fb(vec3(e*9.,sd));float f=exp(-R1*3.1)*(1.-smoothstep(.72,1.,R1));
+  vec3 y=mix(vec3(1.,.82,.55),vec3(.55,.70,1.),smoothstep(.06,.4,R1));c=y*(arm*1.9+.24)*f*(.5+cl)*(1.-.62*d2*smoothstep(.08,.2,R1));c+=vec3(1.,.36,.5)*arm*smoothstep(.5,1.,fb(vec3(e*16.,3.))*1.35)*f*1.5;c+=vec3(.8,.9,1.)*arm*smoothstep(.83,.97,n(vec3(e*70.,9.)))*f*3.;c+=vec3(1.,.86,.6)*(exp(-R1*R1*95.)*1.3+exp(-R1*11.)*.75);c*=big>.5?1.25:dot(vc,vec3(.4));}
+ else c*=exp(-R1*4.5)*(1.-R1)*1.3;}
+else if(ty<4.5){c=vec3(1.,.62,.25)*(exp(-r*5.5)*.95)*(1.-r)+vec3(1.,.9,.66)*exp(-r*r*70.)*1.8+vec3(1.,.5,.2)*pow(n(vec3(normalize(v+1e-5)*4.,t*.15)),2.)*exp(-r*5.)*.5*(1.-r);}
+else if(ty<5.5){float zz=sqrt(max(0.,1.-r*r));vec3 N=vec3(v,-zz);float l=clamp(dot(v,sun)+zz*.35,0.,1.);float b=fb(vec3(v.x*1.6+t*.02,v.y*(sd>.5?7.:3.),sd*9.));c=vc*(.55+.8*b)*(.05+1.2*l);a=smoothstep(1.,.95,r);c*=a;}
+else{float o=n(vec3(v*2.5,sd*50.)),e=r+.35*(o-.5);if(e>.72)discard;float l=clamp(dot(v,sun)+.45,0.,1.);c=vc*(.35+o)*(.12+l);a=1.;}
+gl_FragColor=vec4(c,a);}`;
+function prog2(v,f){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));gl.attachShader(p,x)}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const k=gl.getActiveUniform(p,i).name;u[k]=gl.getUniformLocation(p,k)}return{p,u}}
+let quad;
+function start(){
+  gl=cv.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)throw Error('webgl');
+  P={bake:prog2(QV,BAKE),bg:prog2(QV,BG),sp:prog2(SV,SF)};tex={};
+  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);buf=gl.createBuffer();
+}
+const full=p=>{for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);const a=gl.getAttribLocation(p,'a');gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)};
+function bake(m){
+  if(tex[m])return;const W=innerWidth<820?1024:2048,T=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,T);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,W/2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,T,0);gl.viewport(0,0,W,W/2);gl.disable(gl.BLEND);
+  gl.useProgram(P.bake.p);gl.uniform1f(P.bake.u.m,m);full(P.bake.p);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);tex[m]=T;
+}
+function sprites(m){
+  let s=(m+3)*7919;const r=()=>(s=(s*16807)%2147483647)/2147483647,a=[],pk=x=>x[r()*x.length|0];
+  const add=(p,ty,size,ph,seed,c)=>{for(const k of[[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]])a.push(...p,...k,ty,size,ph,seed,...c)};
+  const any=()=>{const y=r()*2-1,o=r()*6.2832,q=Math.sqrt(1-y*y);return[q*Math.cos(o),y,q*Math.sin(o)]};
+  const stars=(n,b=1,cs=[[1,1,1],[.75,.84,1],[1,.88,.7]])=>{for(let i=0;i<n;i++){const k=Math.pow(r(),5),c=pk(cs).map(x=>x*(.35+k)*b);add(any(),0,.0012+k*.0045,0,r(),c)}};
+  if(m===0)for(let i=0;i<2600;i++){const o=r()*6.2832;add([Math.cos(o),Math.sin(o),0],6,.0025+Math.pow(r(),4)*.013,r(),r(),pk([[1,.95,.8],[1,.7,.35],[1,.5,.2],[.8,.85,1]]))}
+  if(m===1)for(let i=0;i<900;i++)add(any(),0,.004+r()*.012,0,r(),pk([[.5,.32,.15],[.3,.25,.2],[.2,.28,.4]]).map(x=>x*.5));
+  if(m===2){stars(1500,.5,[[.7,.8,1]]);for(let i=0;i<80;i++){const k=Math.pow(r(),3);add(any(),1,.05+k*.26,0,r(),pk([[.42,.6,1],[.6,.75,1],[.75,.7,1]]))}
+    [[-20,12],[31,-9],[3,-20],[120,15],[-110,-6],[178,10]].forEach(([y,p])=>add(dir(y,p),1,.34,0,r(),[.5,.68,1]))}
+  if(m===3){stars(4200);for(let i=0;i<420;i++)add(any(),3,.008+Math.pow(r(),4)*.05,0,r(),pk([[1,.75,.5],[.7,.8,1],[1,.88,.75],[.9,.6,.5]]));
+    for(let i=0;i<26;i++)add(any(),2,.03+Math.pow(r(),2)*.10,0,r(),[.9,.9,.9]);
+    add(dir(8,4),2,.95,0,9.62,[1,1,1]);[[-27,20,.13],[43,-14,.11],[36,25,.07],[-20,-19,.08]].forEach(([y,p,z])=>add(dir(y,p),2,z,0,r(),[1.7,1.7,1.7]));
+    [[-6,24],[26,18],[24,-20],[-14,-6]].forEach(([y,p])=>{const c=dir(y,p);for(let i=0;i<150;i++){const g=()=>(r()+r()+r()-1.5)*.02;add([c[0]+g(),c[1]+g(),c[2]+g()],0,.0018+r()*.002,0,r(),[1,.86,.6])}})}
+  if(m===4){stars(2600,.8);
+    for(let i=0;i<1300;i++){const R=.45+Math.pow(r(),.8)*4.2,o=r()*6.2832;add([R*Math.cos(o),(r()-.5)*.09*R,R*Math.sin(o)],7,.0035+Math.pow(r(),7)*.05,0,r(),pk([[.62,.5,.4],[.5,.42,.38],[.72,.6,.46],[.45,.48,.55]]))}
+    add([0,0,0],4,1.15,0,0,[1,1,1]);
+    [[1.35,-2.2,.085,[.95,.72,.5],.9],[2.1,-.9,.06,[.9,.8,.58],.8],[.72,-2.8,.03,[.85,.45,.3],.2],[.95,-1.1,.034,[.55,.42,.4],.3],[3.1,-1.9,.05,[.5,.72,.85],.7]].forEach(([R,o,z,c,sd])=>add([R*Math.cos(o),0,R*Math.sin(o)],5,z,0,sd,c))}
+  const f=new Float32Array(a);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);count=f.length/12;
+}
+const AT={cos1:[[0,5],[-32,14],[30,-12],[118,8]],cos2:[[-14,10],[26,-10],[160,6]],cos3:[[-20,12],[31,-9],[-7,-3],[62,20]],cos4:[[17,15],[-6,24],[8,4],[-48,-6]],cos5:[[-27,-3],[22,-21],[-16,-26],[0,0]]};
+const VIEW={cos1:[6,-2],cos2:[8,2],cos3:[4,-2],cos4:[6,2],cos5:[2,-10]};
+function frame(now){
+  raf=requestAnimationFrame(frame);if(document.hidden)return;
+  const dt=Math.min(.05,(now-last)/1000||.016),raw=now-last;last=now;
+  slow=raw>45?slow+1:Math.max(0,slow-1);if(slow>25&&q>.5){q*=.75;slow=0;size()} // 跑不動就自動降低解析度
+  if(!drag){yaw+=vy*dt;pitch+=vp*dt;const k=Math.exp(-dt*3);vy*=k;vp*=k;if(!touched&&!calm)yaw+=dt*.6}
+  ox+=(mx*9-ox)*Math.min(1,dt*3);oy+=(my*6-oy)*Math.min(1,dt*3);pitch=Math.max(-85,Math.min(85,pitch));
+  const k=[yaw+ox,pitch+oy,fov,mode,cv.width,cv.height].map(x=>x.toFixed(2)).join();if(calm&&k===seen)return;seen=k;draw(calm?20:(now-t0)/1000+20);
+}
+function draw(t){
+  const y=(yaw+ox)*D,p=Math.max(-88,Math.min(88,pitch+oy))*D,F=[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],R=[Math.cos(y),0,-Math.sin(y)],U=[F[1]*R[2]-F[2]*R[1],F[2]*R[0]-F[0]*R[2],F[0]*R[1]-F[1]*R[0]];
+  const w=cv.width,h=cv.height,a=w/h,zy=Math.tan(fov*D/2)*(a<1?1.25:1),z=[zy*a,zy];
+  gl.viewport(0,0,w,h);const set=u=>{gl.uniform3fv(u.R,R);gl.uniform3fv(u.U,U);gl.uniform3fv(u.F,F);if(u.C)gl.uniform3fv(u.C,CAM);if(u.m)gl.uniform1f(u.m,mode);if(u.t)gl.uniform1f(u.t,t);gl.uniform2fv(u.z,z)};
+  gl.disable(gl.BLEND);gl.useProgram(P.bg.p);gl.bindTexture(gl.TEXTURE_2D,tex[mode]);gl.uniform1i(P.bg.u.s,0);set(P.bg.u);full(P.bg.p);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(P.sp.p);set(P.sp.u);gl.uniform1f(P.sp.u.px,2*zy/h);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);let o=0;for(const [k,n] of [['p',3],['k',2],['g',4],['c',3]]){const l=gl.getAttribLocation(P.sp.p,k);if(l>=0){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,48,o)}o+=n*4}
+  gl.drawArrays(gl.TRIANGLES,0,count);
+  const W=el.clientWidth,H=el.clientHeight;items.forEach(i=>{const d=i.d,k=d[0]*F[0]+d[1]*F[1]+d[2]*F[2],X=(d[0]*R[0]+d[2]*R[2])/k/z[0],Y=(d[0]*U[0]+d[1]*U[1]+d[2]*U[2])/k/z[1],v=k>.1&&Math.abs(X)<1.05&&Math.abs(Y)<1.05;
+    i.b.style.visibility=v?'visible':'hidden';if(v)i.b.style.transform=`translate(${((X+1)*W/2).toFixed(1)}px,${((1-Y)*H/2).toFixed(1)}px)`});
+}
+function size(){const r=Math.min(devicePixelRatio||1,innerWidth<820?1.5:1.25)*q;cv.width=Math.max(2,el.clientWidth*r|0);cv.height=Math.max(2,el.clientHeight*r|0)}
+let drag=null,pinch=0;const pts=new Map();
+function make(){
+  el=document.createElement('div');el.id='sky';el.hidden=true;el.tabIndex=0;el.setAttribute('aria-label','宇宙天空，拖曳可以環視');el.innerHTML='<canvas></canvas><div class="lb"></div><p class="ht"><span class="ui">按住拖曳可以環視四周，滾輪或雙指可以縮放，點標記看介紹</span></p>';document.body.append(el);cv=el.firstChild;lab=el.querySelector('.lb');
+  const gap=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);el.setPointerCapture(e.pointerId);touched=true;vy=vp=0;drag=[e.clientX,e.clientY,e.timeStamp];if(pts.size===2)pinch=gap();el.classList.add('g')});
+  el.addEventListener('pointermove',e=>{
+    if(e.pointerType==='mouse'){mx=e.clientX/innerWidth*2-1;my=1-e.clientY/innerHeight*2}
+    if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts.size===2){const g=gap();if(pinch)zoom(pinch/g);pinch=g;return}
+    if(!drag)return;const k=fov/el.clientHeight,dx=e.clientX-drag[0],dy=e.clientY-drag[1],dt=Math.max(8,e.timeStamp-drag[2])/1000;
+    yaw-=dx*k;pitch+=dy*k;vy=-dx*k/dt*.6;vp=dy*k/dt*.6;drag=[e.clientX,e.clientY,e.timeStamp]});
+  const up=e=>{pts.delete(e.pointerId);pinch=0;const r=[...pts.values()][0];if(drag&&e.timeStamp-drag[2]>90)vy=vp=0;drag=r?[r[0],r[1],e.timeStamp]:null;if(!r)el.classList.remove('g')};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  el.addEventListener('wheel',e=>{e.preventDefault();touched=true;zoom(Math.exp(Math.max(-80,Math.min(80,e.deltaY))*.0014))},{passive:false});
+  el.addEventListener('keydown',e=>{const k={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(k){e.preventDefault();touched=true;yaw+=k[0];pitch+=k[1]}else if(e.key==='+'||e.key==='=')zoom(.9);else if(e.key==='-')zoom(1.1)});
+  addEventListener('resize',()=>{if(!el.hidden)size()});
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(raf);raf=0;gl=null});
+  cv.addEventListener('webglcontextrestored',()=>{if(!el.hidden){start();bake(mode);sprites(mode);raf=requestAnimationFrame(frame)}});
+}
+const zoom=k=>fov=Math.max(28,Math.min(95,fov*k));
+function show(s,pickFn){
+  if(!el)make();const m=+s.id.slice(3)-1;onPick=pickFn;const was=el.hidden;el.hidden=false;document.body.classList.add('cosmos');
+  try{if(!gl)start();size();bake(m);sprites(m)}catch(e){el.classList.add('flat');console.warn('sky',e)}
+  seen='';mode=m;[yaw,pitch]=VIEW[s.id];fov=75;vy=vp=ox=oy=0;touched=false;
+  lab.innerHTML='';items=s.list.map((x,i)=>{const b=document.createElement('button');b.innerHTML=`<i></i><span class="ui">${esc(x.zh)}</span>`;b.title=x.d;b.onclick=()=>onPick(i);lab.append(b);let d=dir(...(AT[s.id][i]||[i*70,10]));
+    return{b,d}});
+  if(s.id==='cos5')items.forEach((x,i)=>{const w=[[-1.0,0,-.3],[.62,0,-1.15],[-.45,0,-1.5],[1.35*Math.cos(-2.2+.1),0,1.35*Math.sin(-2.2+.1)]][i],v=w.map((c,j)=>c-CAM[j]),l=Math.hypot(...v);x.d=v.map(c=>c/l)});
+  el.classList.remove('in');void el.offsetWidth;el.classList.add('in');
+  if(!raf&&gl){last=t0=performance.now();raf=requestAnimationFrame(frame)}
+}
+function hide(){if(!el||el.hidden)return;el.hidden=true;document.body.classList.remove('cosmos');cancelAnimationFrame(raf);raf=0;pts.clear();drag=null;el.classList.remove('g')}
+return{show,hide,look:(y,p,f)=>{yaw=y;pitch=p;if(f)fov=f;touched=true},get state(){return{yaw,pitch,fov,on:!!el&&!el.hidden,q}}};
+})();
+// ===== 時光地球：從大霹靂到現代 =====
+const HZH=Object.fromEntries("Khoisan=科伊桑人;Pampas cultures=彭巴草原獵採民族;Amazon hunter-gatherers=亞馬遜獵採民族;Savanna hunter-gatherers=熱帶草原獵採民族;Andean hunter-gatherers=安地斯獵採民族;Subarctic forest hunter-gatherers=亞北極森林獵採民族;Caribbean hunter-gatherers=加勒比獵採民族;West African cereal farmers=西非穀物農民;Plain bison hunters=大平原野牛獵人;Desert hunter-gatherers=沙漠獵採民族;Plateau fichers and hunter gatherers=高原漁獵民族;North American Pacific foraging, hunting and fishing peoples=北美太平洋岸漁獵民族;Arctic marine mammal hunters=北極海獸獵人;Finno-Ugric taiga hunter-gatherers=芬蘭烏戈爾針葉林獵人;Paleo-Siberian hunter-gatherers=古西伯利亞獵人;Eastern North American hunter-gatherers=北美東部獵採民族;Patagonian shellfish and marine mammal hunters=巴塔哥尼亞海岸獵人;Shellfish gatherers=貝類採集者;Guanches=關契斯人;Austronesians=南島語族;Bantu,Bantu peoples=班圖人;Dravidians=達羅毗荼人;Semites=閃族;Elam=埃蘭;Hunters-gatherers=獵採民族;Saharan pastoral nomads=撒哈拉遊牧民族;Manioc farmers=樹薯農民;Maize farmers=玉米農民;Proto-Altaic pastoralists=草原遊牧民族;Austro-Asiatic rice cultures=南亞語系稻作文化;Neolithic Farmers=新石器農民;Beaker=鐘形杯文化;Funnel-Beaker=漏斗頸陶文化;Yamnaya culture=顏那亞文化;Afanasevo=阿凡納謝沃文化;Andronovo=安德羅諾沃文化;Sintashta=辛塔什塔文化;Oxus=阿姆河文明;Únětice=烏尼蒂斯文化;Urnfield cultures=甕棺墓地文化;N. European Bronze Age cultures=北歐青銅時代文化;Illyrians=伊利里亞人;Phrygians=弗里吉亞;Urartu=烏拉爾圖;Kingdom of David and Solomon=大衛與所羅門王國;Kush,Kushites=庫施王國;Kerma=凱爾邁;Meroe=麥羅埃;Berbers,Berber Tribes=柏柏爾人;Thrace=色雷斯;Samnites=薩莫奈人;Sabines,Sabini=薩賓人;Cappadocia=卡帕多奇亞;Armenia=亞美尼亞;Colchis=科爾基斯;Dacia=達契亞;Saba=示巴;Hadramaut=哈德拉毛;Himyarite Kingdom=希木葉爾王國;Qataban=卡塔班;Nabatean Kingdom=納巴泰王國;Kalinga=羯陵伽;Hindu kingdoms,Hindu kingdoms and republics,Hindu states,minor Hindu kingdoms=印度諸王國;Satavahanihara=百乘王朝;Adena Culture=阿登納文化;Hopewell Culture=霍普韋爾文化;Paracas=帕拉卡斯文化;Valdivia=瓦爾迪維亞文化;Monte Albán=阿爾班山;Paleo-Inuit=古因紐特人;Zhangzhung Kingdom=象雄王國;Heruli=赫魯利人;Goths=哥德人;Huns=匈人;Ostrogoths=東哥德王國;Visigoths,Visigothic Kingdom=西哥德王國;Vandals=汪達爾王國;Burgundians,Burgandy=勃艮第;Suebi=蘇維匯王國;Saxons=薩克森人;Slavs,Proto-Slavs,Slavonic tribes=斯拉夫人;Balts,Baltic tribes=波羅的人;Basques=巴斯克人;Picts=皮克特人;Scots=蘇格蘭人;Welsh=威爾斯人;Celtic kingdoms=凱爾特諸王國;Britany=布列塔尼;Avars=阿瓦爾汗國;Khazars=可薩汗國;Magyars=馬扎爾人;Volga Bulgars=伏爾加保加爾;Bulgars,Bulgar Khanate,Danube Bulgars=保加爾人;Ruanruan=柔然;Yueban=悅般;Lavo=羅渦;Champa,Champa City States=占婆;Paekche=百濟;Gaya=伽倻;Parhae=渤海國;Nan Chao,Nan-Zhao=南詔;Xixia=西夏;Karluks=葛邏祿;Hejaz=漢志;Yemen=葉門;Makkura=馬庫里亞;Alwa=阿勒瓦;Nobatia=諾巴提亞;Blemmyes=貝賈人;Pallavas,Pallava state=帕拉瓦王朝;Chalukyas,Chalukya Empire=遮婁其王朝;Rashtrakuta state=羅濕陀羅拘陀王朝;Palas=波羅王朝;Pandya state,Pandyas=潘地亞王朝;Chauhans=喬漢王朝;Gurjara Pratihara,Pratiharas=瞿折羅普臘蒂哈臘王朝;Simhala,Sinhalese kingdom,Sinhalese kingdoms=僧伽羅王國;Ghaznavid Emirate=伽色尼王朝;Buwayhid Emirates,Buyid Emirate,Buyid dynasty=布維西王朝;Khwarazmian dynasty,Kwarezm=花剌子模;Seljuk Caliphate=塞爾柱;Caliphate of Córdoba,Emirate of Córdoba=哥多華哈里發國;Idrisid Caliphate=伊德里斯王朝;Almohad Caliphate=穆瓦希德王朝;Merinides=馬林王朝;Hafsid Caliphate=哈夫斯王朝;León=雷昂王國;Castile,Castilla,Castille=卡斯提爾王國;Aragón=亞拉岡王國;Navarre=納瓦拉王國;Granada=格拉納達王國;Portugal=葡萄牙;Spain=西班牙;Venice=威尼斯共和國;Genoa=熱那亞共和國;Papal States=教宗國;Naples=那不勒斯王國;Sicily=西西里;Hungary,Kingdom of Hungary,Imperial Hungary=匈牙利王國;Poland=波蘭;Poland-Lithuania=波蘭立陶宛聯邦;Lithuania=立陶宛;Teutonic Knights=條頓騎士團;Novgorod,Principality of Novgorod=諾夫哥羅德;Other Rus Principalities=羅斯諸公國;Khanate of the Golden Horde,Golden Horde=金帳汗國;Blue Horde=藍帳汗國;White Horde=白帳汗國;Crimean Khanate=克里米亞汗國;Kara Khitai Khaganate=西遼;Cuman Khanates=庫曼汗國;Norway=挪威;Sweden=瑞典;Denmark=丹麥;Denmark-Norway=丹麥挪威聯合王國;Sweden–Norway=瑞典挪威聯合王國;Kalmar Union=卡爾馬聯盟;Icelandic Commonwealth=冰島自由邦;Finnmark=芬馬克;Scotland=蘇格蘭王國;Irlanda,Ireland=愛爾蘭;England=英格蘭王國;Trebizond=特拉比松帝國;Kingdom of Georgia,Georgian Kingdom=喬治亞王國;Kanem,Kanem-Bornu=卡涅姆博爾努帝國;Oyo=奧約帝國;Benin=貝寧王國;Akan=阿坎人;Asante=阿散蒂帝國;Dahomey=達荷美王國;Luba=盧巴王國;Lunda=隆達王國;Lozi=洛齊王國;Zulu=祖魯王國;Xhosa=科薩人;Sotho=索托王國;Merina Kingdom=梅里納王國;Madagascar=馬達加斯加;Malagasy,Vazimba=馬拉加西人;Mwenemutapa=莫諾莫塔帕王國;Rozwi=羅茲維帝國;Buganda=布干達王國;Funj=芬吉蘇丹國;Darfur=達佛;Adal=阿達爾蘇丹國;Zanzibar=桑吉巴;Taiwanese Tribes=臺灣原住民族;Taiwan=臺灣;Dutch Formosa=荷治福爾摩沙;Lan Na=蘭納王國;Pegu=勃固王國;Burma,Burmese kingdoms=緬甸;Malacca=馬六甲蘇丹國;Aceh=亞齊蘇丹國;Brunei=汶萊;Malaysian Islamic states=馬來群島伊斯蘭諸國;Philippines=菲律賓;Dutch East Indies,Netherlands Indies=荷屬東印度;Arakan=若開王國;Hokuzan=琉球北山;Cambodia=柬埔寨;Laos=寮國;Nepal=尼泊爾;Bhutan=不丹;Kashmir and Ladakh,Kingdom of Kashmir=喀什米爾;Rajput kingdoms=拉傑普特諸國;Bengal=孟加拉;Kandy=康提王國;Ceylon,Ceylon (Dutch)=錫蘭;Goa=果亞;British East India Company=英國東印度公司轄地;Khiva Khanate=希瓦汗國;central Asian khanates=中亞諸汗國;Quazaq Khanate=哈薩克汗國;Emirate of the White Sheep Turks=白羊王朝;Khanate of Sibir=西伯利亞汗國;Taino=泰諾人;Kalinago=加勒比人;Mapuche=馬普切人;Thule=圖勒人;Dorset=多爾塞特文化;Inuit=因紐特人;Iroquois=易洛魁聯盟;Cherokee=切羅基人;Apache=阿帕契人;Comanche=科曼契人;Navaho=納瓦荷人;Sioux=蘇族;Crow=烏鴉族;Cree=克里人;Anasazi=古普韋布洛人;Pueblos=普韋布洛人;Mississippian=密西西比文化;Tupis,Tupinambá=圖皮人;Arawaks=阿拉瓦克人;Portuguese Brazil,Viceroyalty of Brazil=葡屬巴西;Viceroyalty of New Granada=新格拉納達總督區;Prussia=普魯士王國;Austrian Empire=奧地利帝國;Austria Hungary,Austria-Hungary,Austro-Hungarian Empire=奧匈帝國;Bavaria=巴伐利亞王國;Saxony=薩克森王國;Swiss Confederation,Switzerland=瑞士;Dutch Republic=荷蘭共和國;Netherlands=荷蘭;Belgium=比利時;Kingdom of the Two Sicilies=兩西西里王國;Kingdom of Sardinia=薩丁尼亞王國;Kingdom of Italy,Italy=義大利;Tuscany=托斯卡尼;Milan=米蘭公國;Algiers=阿爾及爾;Tunis=突尼斯;Tripolitania=的黎波里塔尼亞;Morocco=摩洛哥;Nejd=內志;Oman=阿曼;Afghanistan=阿富汗;Cape Colony=開普殖民地;Kingdom of Hawaii=夏威夷王國;United States of America,United States=美國;Mexico=墨西哥;Peru=秘魯;Brazil=巴西;Argentina=阿根廷;Chile=智利;Colombia=哥倫比亞;Gran Colombia=大哥倫比亞;French Indochina,French Indo-China=法屬印度支那;French West Africa=法屬西非;French Equatorial Africa=法屬赤道非洲;Belgian Congo=比屬剛果;Italian Somaliland=義屬索馬利蘭;Manchuria=滿洲;Mongolia=蒙古;Japan=日本;Japan (USA)=盟軍占領下的日本;Korea=朝鮮半島;Korea (USA)=美軍政下的朝鮮半島南部;Korea, Republic of=南韓;Korea, Democratic People's Republic of=北韓;China=中國;India=印度;Pakistan=巴基斯坦;Egypt=埃及;Greece=希臘;Turkey=土耳其;Iran=伊朗;Iraq=伊拉克;Saudi Arabia=沙烏地阿拉伯;Germany=德國;Germany (Soviet)=蘇聯占領下的德國;East Germany=東德;West Germany=西德;France=法國;United Kingdom=英國;Russia=俄羅斯;Yugoslavia=南斯拉夫;Czechoslovakia=捷克斯洛伐克;Thailand=泰國;Vietnam=越南;Tonkin=東京（越南北部）;Indonesia=印尼;Australia=澳洲;New Zealand=紐西蘭;Canada=加拿大;Cuba=古巴;South Africa=南非;Papuans=巴布亞人;Mesoamerican hunter-gatherers and maïze farmers=中美洲獵採與玉米農民;Archaic Amerindian hunter-gatherers=古代美洲獵採民族;Mesoamerican city-states and chiefdoms=中美洲諸城邦;Andean states and chiefdoms=安地斯諸國;Aymara kingdoms=艾馬拉諸王國;Mixtec Empire,Mixtecs=米斯特克;Zapotec Empire=薩波特克;Veracruz civilization=維拉克魯斯文明;minor Hindu and Buddhist states,minor Hindu and Buddhist kingdoms,minor states under Indian influence=受印度文化影響的諸國;state societies and Aramaean kingdoms,Arameans=亞蘭諸王國;Arabian pastoral nomads,Arabs=阿拉伯遊牧民族;Alluvial Lowland Mesolithic Hunter-Foragers=兩河平原獵採民族;Ubaid=歐貝德文化;Dimini=迪米尼文化;Hurrian Kingdoms=胡里安諸王國;Canaan=迦南;Hainan=海南;Tungus,Tungusic Tribes=通古斯人;Siberians=西伯利亞民族;Chukchi=楚科奇人;Koryaks=科里亞克人;Itelmen=伊捷爾緬人;Proto-Koreans,Koreans,Paleo-Koreans=古代朝鮮半島居民;Rupert's Land=魯珀特地（哈德遜灣公司）;Kingdom of Brazil=巴西王國;Greenland=格陵蘭;Saharan Nomadic Tribes=撒哈拉遊牧部族;Aboriginal tribes=澳洲原住民各族;Athabascan,Athabaskan=阿薩巴斯卡人;Karasuk culture=卡拉蘇克文化;Samoyèdes=薩莫耶德人;Tuareg Nomadic Tribes,Touareg=圖瓦雷克人;Iranian pastoralists=伊朗草原遊牧民族;Kimek-Kipchak khaganate=基馬克欽察汗國;Islamic and Hindu states=伊斯蘭與印度教諸國;Cimerians=辛梅里亞人;Viceroyalty of the Río de la Plata=拉普拉塔總督區;United Provinces of the Río de la Plata=拉普拉塔聯合省;Western Gokturk Khaganate=西突厥汗國;Turan=圖蘭;Quebec=魁北克;Union of South Africa=南非聯邦;Peshemegs=佩切涅格人;Ryazan=梁贊公國;Timurid Emirates=帖木兒諸王國;Zaire=薩伊;Anglo-Egyptian Sudan=英埃蘇丹;Oirat Confederation=瓦剌聯盟;Xinjiang=新疆;Tibeto-Burmanese=藏緬語系民族;Permians=彼爾姆人;Papuan neolithic farmers=巴布亞新石器農民;Catacomb culture=洞室墓文化;Rajput Clans and Small States=拉傑普特諸部;Malay,Malays=馬來人;Islamic states,Islamic city-states=伊斯蘭諸國;Aghlabid Emirate=艾格萊卜王朝;Polish–Lithuanian Commonwealth=波蘭立陶宛聯邦;Mogollon=莫戈永文化;German South-West Africa=德屬西南非;Ifat=伊法特蘇丹國;Burmese=緬人;Sokoto Caliphate=索科托哈里發國;Ava=阿瓦王國;Shoshoni=肖肖尼人;Kamerun=德屬喀麥隆;Huron=休倫人;Grand Duchy of Finland=芬蘭大公國;Principality of Vladimir-Suzdal=弗拉基米爾蘇茲達爾公國;Principality of Galicia-Volhynia=加利西亞沃里尼亞公國;British East Africa=英屬東非;Kanauj=曲女城王國;Maoris=毛利人;Dutch Brazil=荷屬巴西;Oromo=奧羅莫人;Shan states=撣邦;Nogai Horde=諾蓋汗國;Laotian states=寮國諸王國;Finns=芬蘭人;Muscat and Oman=馬斯喀特與阿曼;Rhodesia,Southern Rhodesia=羅德西亞;Northern Rhodesia=北羅德西亞;Papua New Guinea=巴布亞紐幾內亞;Malaya=馬來亞;Karelians=卡累利阿人;Celtic kingdoms=凱爾特諸王國;Portuguese East Africa=葡屬東非;Dominion of Newfoundland=紐芬蘭自治領;Iron Age megalith cultures=鐵器時代巨石文化;Songhai=桑海帝國;Luisiana=路易斯安那（西屬）;Fulani Empire=富拉尼帝國;Austria=奧地利".split(';').flatMap(g=>{const i=g.indexOf('='),k=g.slice(0,i),v=g.slice(i+1);return(/^Korea, |^North American Pacific/.test(k)?[k]:k.split(',')).map(x=>[x.trim(),v])}));
+const STAGES="cos1|cos||138 億年前|大霹靂|宇宙從極熱極密的狀態開始膨脹，幾分鐘內形成氫和氦的原子核。地球還不存在，這裡畫的是整片天空。|大霹靂~Big Bang~時間與空間從這裡開始，宇宙一路膨脹、降溫。;宇宙暴脹~Cosmic inflation~極短的瞬間急速膨脹，是目前主流的推測。;夸克膠子漿~Quark–gluon plasma~粒子還沒組成原子的高溫濃湯。;大霹靂核合成~Big Bang nucleosynthesis~最初幾分鐘造出氫、氦與少量鋰。\ncos2|cos||約 137.9 億年前|第一道光|大霹靂後約 38 萬年，電子與原子核結合，光終於能自由前進。這道光今天仍能測到，就是宇宙微波背景。|宇宙微波背景~Cosmic microwave background~佈滿整個天空的古老餘光，冷熱斑點成為星系的種子。;複合時期~Recombination (cosmology)~原子形成，宇宙由混濁變透明。;宇宙黑暗時代~Chronology of the universe~還沒有任何恆星，只有慢慢聚集的氣體。\ncos3|cos||約 136 億年前|第一批恆星|氣體塌縮點燃最早的恆星。它們巨大、明亮而短命，爆炸後撒出碳、氧、鐵。|第三星族星~Stellar population~只由氫和氦組成的第一代恆星。;超新星~Supernova~恆星爆炸，造出並散播重元素。;黑洞~Black hole~大質量恆星塌縮後留下的天體。;再電離時期~Reionization~星光重新把宇宙中的氣體電離。\ncos4|cos||約 130 億年前|銀河系成形|小星系互相吞併，逐漸組成銀河系，之後形成旋轉的星盤。|銀河系~Milky Way~棒旋星系，太陽位在其中一條旋臂附近。;球狀星團~Globular cluster~繞行銀河的古老恆星群。;人馬座A*~Sagittarius A*~銀河中心的超大質量黑洞。;星雲~Nebula~孕育恆星的氣體與塵埃。\ncos5|cos||約 46 億年前|太陽系誕生|星雲塌縮成旋轉的圓盤，中心成為太陽，剩下的塵埃碰撞成行星。|太陽星雲~Formation and evolution of the Solar System~由塵埃盤長出行星的過程。;微行星~Planetesimal~從塵埃長到數公里大的行星種子。;球粒隕石~Chondrite~保存太陽系最早物質的石頭。;木星~Jupiter~最早長成的巨行星，影響了其他行星的位置。\near1|ear||約 45 億年前|冥古宙：熔岩地球|地球剛形成，表面多次熔化。一顆火星大小的天體撞上地球，濺出的物質形成月球。|忒伊亞撞擊~Giant-impact hypothesis~月球成因的主流假說。;岩漿海~Magma ocean~覆蓋地表的熔岩海洋。;鋯石~Zircon~澳洲找到約 44 億年前的晶體，是地球最古老的礦物。;早期大撞擊~Late Heavy Bombardment~大量隕石撞擊月球與地球，時間仍有爭論。\near2|ear||約 35 億年前|太古宙：最早的生命|海洋覆蓋大部分地表，只有零星小陸塊。大氣幾乎沒有氧，微生物已經出現。|疊層石~Stromatolite~微生物一層層堆出的岩石，是最早的生命證據之一。;熱泉噴口~Hydrothermal vent~海底黑煙囪，可能是生命起源的地方。;古菌~Archaea~能活在高溫高鹽環境的微生物。;克拉通~Craton~最早的大陸核心，今天仍在澳洲與南非。\near3|ear||約 24 億年前|大氧化事件|藍綠菌行光合作用，氧氣開始累積，海中的鐵生鏽沉到海底，留下紅色條紋的鐵礦。|藍綠菌~Cyanobacteria~改變整個大氣的微生物。;條狀鐵層~Banded iron formation~紅黑相間的岩層，今天的主要鐵礦。;休倫冰河期~Huronian glaciation~氧氣增加後，地球可能一度嚴重冰凍。\near4|ear||約 18 億年前|哥倫比亞超大陸|陸塊聚成最早的超大陸之一，有細胞核的複雜細胞在這段時間出現。|哥倫比亞超大陸~Columbia (supercontinent)~也叫努納，後來裂開。;真核生物~Eukaryote~有細胞核的生物，動植物的共同祖先。;粒線體~Mitochondrion~被細胞吞入後共生的細菌。\nd1000|deep|1000|10 億年前|羅迪尼亞超大陸|各大陸聚成羅迪尼亞。陸地光禿，沒有植物，生命幾乎都在海裡。|羅迪尼亞~Rodinia~約 10 億年前組成的超大陸。;紅藻~Bangiomorpha~已知最早行有性生殖的生物之一。;微生物席~Microbial mat~鋪滿淺海海底的彩色菌毯。\nd700|deep|700|7 億年前|雪球地球|冰層可能從兩極延伸到赤道，海面結冰，生命躲在冰下與火山口附近。|雪球地球~Snowball Earth~地球幾乎全部冰封的假說。;斯圖千冰期~Sturtian glaciation~持續約五千多萬年的大冰期。;領鞭毛蟲~Choanoflagellate~動物最近的單細胞親戚。\nd570|deep|570|5.7 億年前|埃迪卡拉紀|冰融之後，海底出現柔軟、像葉子或墊子的大型生物，多半與今天的動物完全不同。|狄更遜水母~Dickinsonia~扁平如橢圓墊子，身上有分節紋路。;查恩盤蟲~Charnia~像羽毛葉片，固定在深海海底。;金伯拉蟲~Kimberella~像帶殼的蛞蝓，會刮食菌毯。;三臂盤蟲~Tribrachidium~三道旋臂的圓盤，三重對稱非常罕見。\nd520|deep|520|5.2 億年前|寒武紀大爆發|短時間內出現大量帶殼、有眼睛、會獵食的動物。陸地仍然荒涼。|奇蝦~Anomalocaris~當時的大型掠食者，頭前有一對帶刺的附肢。;三葉蟲~Trilobite~有複眼與分節外殼。;怪誕蟲~Hallucigenia~背上有長刺、腳像細管，曾被上下顛倒復原。;歐巴賓海蠍~Opabinia~五隻眼睛，前端有一條帶爪的長鼻。;威瓦西亞蟲~Wiwaxia~全身鱗片與長刺。\nd450|deep|450|4.5 億年前|奧陶紀|海洋生命繁盛，植物的祖先開始登陸。紀末的大滅絕讓大部分海洋物種消失。|房角石~Cameroceras~長錐形外殼的巨大頭足類。;海百合~Crinoid~像花一樣的動物，固定在海底。;板足鱟~Eurypterid~又稱海蠍，有些長得比人還大。;筆石~Graptolithina~像鋸條的群體漂浮生物。\nd420|deep|420|4.2 億年前|志留紀|最早的維管束植物長在水邊，只有幾公分高。有頜的魚類開始分化。|頂囊蕨~Cooksonia~沒有葉子，只有分叉的莖。;原杉藻~Prototaxites~高達數公尺的柱狀生物，多認為是真菌。;呼氣蟲~Pneumodesmus~已知最早呼吸空氣的陸地動物之一。;翼肢鱟~Pterygotus~巨大的海蠍，有強壯的鉗子。\nd380|deep|380|3.8 億年前|泥盆紀：魚類時代|海中滿是披甲的魚，陸地出現最早的森林，四足動物的祖先走向淺灘。|鄧氏魚~Dunkleosteus~頭披骨甲，以骨板代替牙齒。;提塔利克魚~Tiktaalik~鰭裡有類似手腕的骨頭。;古羊齒~Archaeopteris~最早的大樹之一，組成森林。;溝鱗魚~Bothriolepis~外殼像箱子的小型盾皮魚。\nd310|deep|310|3.1 億年前|石炭紀：巨蟲與煤炭森林|熱帶沼澤長滿巨大的蕨類樹木，後來變成煤。氧氣濃度高，節肢動物長得很大。|巨脈蜻蜓~Meganeura~翅膀展開約 70 公分。;節胸蜈蚣~Arthropleura~可長到兩公尺以上。;鱗木~Lepidodendron~樹皮像鱗片，高達數十公尺。;林蜥~Hylonomus~最早的爬行類之一，化石出現在空心樹幹裡。\nd252|deep|252|2.52 億年前|二疊紀末：盤古大陸|幾乎所有陸地連成盤古大陸。西伯利亞火山大噴發，造成史上最嚴重的滅絕，多數海洋物種消失。|盤古大陸~Pangaea~從北極延伸到南極的單一大陸。;西伯利亞暗色岩~Siberian Traps~噴發數十萬年以上的熔岩地。;麗齒獸~Gorgonopsia~有長劍齒的哺乳類遠親。;異齒龍~Dimetrodon~背上有大帆，生活在更早的二疊紀前期，不是恐龍。;水龍獸~Lystrosaurus~滅絕後存活下來並遍布各地。\nd220|deep|220|2.2 億年前|三疊紀：恐龍登場|盤古大陸內陸炎熱乾燥。早期恐龍體型不大，與鱷類親戚競爭。|腔骨龍~Coelophysis~輕巧快速的早期肉食恐龍。;板龍~Plateosaurus~早期的長頸植食恐龍。;真雙型齒翼龍~Eudimorphodon~最早的翼龍之一。;長頸龍~Tanystropheus~脖子比身體還長的爬行類，活在更早一些的三疊紀中期。;摩爾根獸~Morganucodon~像鼩鼱的早期哺乳類親戚。\nd150|deep|150|1.5 億年前|侏儸紀|盤古大陸裂開，大西洋開始形成。長頸恐龍在蕨類平原與針葉林間移動，鳥類的親戚出現。|腕龍~Brachiosaurus~前腳比後腳長，能吃到高處的葉子。;異特龍~Allosaurus~當時北美的大型掠食者。;劍龍~Stegosaurus~背上兩排骨板，尾巴有尖刺。;始祖鳥~Archaeopteryx~有羽毛，也有牙齒與長尾骨。;魚龍~Ichthyosaur~外型像海豚的海生爬行類。\nd90|deep|90|9000 萬年前|白堊紀：高海面與花朵|氣候溫暖，海水淹進大陸內部。開花植物與蜜蜂一起興盛。|棘龍~Spinosaurus~背上有大帆，常在水邊捕魚。;阿根廷龍~Argentinosaurus~陸地上最重的動物之一。;無齒翼龍~Pteranodon~頭後有長冠，沒有牙齒。;滄龍~Mosasaur~與蜥蜴、蛇是親戚的海中巨獸。;古果~Archaefructus~最早的開花植物之一。\nd66|deep|66|6600 萬年前|隕石撞擊|約十公里寬的小行星撞上今天的墨西哥猶加敦，非鳥類恐龍滅絕。印度正在向北漂移。|希克蘇魯伯隕石坑~Chicxulub crater~撞擊留下的巨大坑洞。;暴龍~Tyrannosaurus~北美最後的大型掠食恐龍。;三角龍~Triceratops~三根角與大頭盾。;德干暗色岩~Deccan Traps~印度同時期的大規模火山。;風神翼龍~Quetzalcoatlus~翅膀展開約十公尺。\nd50|deep|50|5000 萬年前|始新世：哺乳類興起|地球很熱，兩極也有森林。印度開始撞上亞洲，喜馬拉雅山逐漸隆起。|始祖馬~Eohippus~只有狗的大小，腳有好幾個趾頭。;巴基鯨~Pakicetus~會走路的鯨魚祖先。;冠恐鳥~Gastornis~不會飛的巨鳥，可能吃植物。;泰坦蟒~Titanoboa~約 12 公尺以上的巨蛇，活在更早的古新世。;尤因他獸~Uintatherium~頭上有多對角，還有長犬齒。\nd20|deep|20|2000 萬年前|中新世：草原擴張|氣候變乾，草原取代森林，馬與羚羊演化出長腿。大陸位置已接近今天。|恐象~Deinotherium~下顎長出向下彎的象牙。;原康修爾猿~Proconsul (mammal)~非洲早期的猿類。;巨齒鯊~Megalodon~史上最大的掠食鯊魚之一。;恐角獸~Synthetoceras~鼻子上有 Y 形長角。\nd4|deep|4|400 萬年前|上新世：人類祖先站起來|東非裂谷的林地與草原交錯，南方古猿已經用兩隻腳走路。|南方古猿露西~Lucy (Australopithecus)~約 320 萬年前的阿法南猿化石。;拉多里足跡~Laetoli~火山灰上留下的兩足步行足跡。;劍齒虎~Smilodon~上犬齒長而彎，在稍後的冰河時代最繁盛。;恐鶴~Titanis~南美往北擴散的大型肉食巨鳥。\nbc123000|pre|bc123000|約 12 萬年前|多種人類並存|智人、尼安德塔人、直立人等不同人類同時存在。人們以小群體打獵採集，會用火、磨石器，也用赭石畫記號。|\nbc10000|pre|bc10000|約西元前 1 萬年|冰河時代結束|冰層退去，海面上升淹沒陸橋。猛獁象等巨獸逐漸消失，人們留下岩畫與骨雕，狗已經與人同行。|\nbc8000|neo|bc8000|約西元前 8000 年|農業開始|西亞開始種麥、養羊，有人定居下來。土耳其的哥貝克力石陣與耶利哥都屬於這個時期前後。|\nbc5000|neo|bc5000|約西元前 5000 年|村落與彩陶|各地出現農村、陶器與織布。長江流域種稻，兩河流域挖渠灌溉。|\nbc3000|anc|bc3000|約西元前 3000 年|最早的城市與文字|蘇美與埃及出現文字、國王與神廟。印度河流域開始興建城市。|\nbc2000|anc|bc2000|約西元前 2000 年|青銅時代|青銅器、馬車與長途貿易擴展。巴比倫、中王國埃及與克里特宮殿正興盛。|\nbc1000|anc|bc1000|約西元前 1000 年|鐵器登場|地中海東岸的青銅時代國家瓦解後，鐵器普及。中國進入西周，腓尼基人四處航海。|\nbc500|cla|bc500|約西元前 500 年|哲人的時代|孔子、佛陀與希臘哲學家大約活在同一時期。波斯帝國橫跨三大洲。|\nbc323|cla|bc323|西元前 323 年|亞歷山大帝國|亞歷山大去世時，帝國從希臘延伸到印度河。中國正值戰國時代。|\n100|cla|100|西元 100 年|漢與羅馬|漢朝與羅馬分據歐亞兩端，中間靠絲路與貴霜、安息相連。紙正要在中國普及。|\n300|cla|300|西元 300 年|帝國動盪|羅馬由四位皇帝共治，中國是西晉。薩珊波斯興起，馬雅城邦進入古典期。|\n500|med|500|西元 500 年|遷徙與新王國|西羅馬已經滅亡，日耳曼各族建立王國。中國南北分立，佛教石窟盛行。|\n700|med|700|西元 700 年|唐與伊斯蘭世界|長安是世界最大的城市之一，伍麥亞王朝快速擴張。奈良時代即將開始。|\n800|med|800|西元 800 年|巴格達與查理曼|巴格達成為學術中心，查理曼加冕為皇帝。婆羅浮屠正在興建，維京人開始出海。|\n1000|med|1000|西元 1000 年|宋與維京航海|宋朝使用火藥與印刷術，紫式部正在寫《源氏物語》。維京人抵達北美。|\n1200|med|1200|西元 1200 年|十字軍與武士|歐洲蓋哥德大教堂，日本進入武家政權。蒙古草原上，鐵木真即將成為成吉思汗。|\n1279|med|1279|西元 1279 年|蒙古帝國|忽必烈滅南宋，歐亞大陸多半由蒙古各汗國統治。馬可波羅正在中國。|\n1500|ren|1500|西元 1500 年|大航海時代|歐洲船隊抵達美洲與印度。阿茲特克與印加正強盛，義大利文藝復興到達高峰。|\n1600|ren|1600|西元 1600 年|火槍與白銀|日本剛打完關原之戰，莎士比亞正在寫劇本。美洲白銀流向明朝，蒙兀兒與薩法維藝術興盛。|\n1700|ren|1700|西元 1700 年|宮廷與海盜|凡爾賽宮帶動歐洲時尚，清朝進入盛世。加勒比海盜最活躍的年代就在前後。|\n1783|ind|1783|西元 1783 年|革命年代|美國獨立獲得承認，熱氣球首次載人升空。蒸汽機開始改變工廠。|\n1815|ind|1815|西元 1815 年|拿破崙戰後|滑鐵盧戰役結束，歐洲重劃疆界。拉丁美洲各地正在爭取獨立。|\n1880|ind|1880|西元 1880 年|鐵路、電報與殖民|電燈與電話剛問世，日本在明治維新後快速改變。歐洲列強即將瓜分非洲。|\n1914|mod|1914|西元 1914 年|第一次世界大戰|戰爭改變服裝與社會，女性大量投入工作。飛機、電影與留聲機普及。|\n1938|mod|1938|西元 1938 年|二戰前夕|收音機與有聲電影盛行，上海與柏林的都市文化對比強烈。亞洲已在戰火中。|\n1945|mod|1945|西元 1945 年|二戰結束|戰爭結束，許多城市成為廢墟。聯合國成立，殖民地獨立運動展開。|\n1960|mod|1960|西元 1960 年|冷戰與太空競賽|這一年有十七個非洲國家獨立。電視進入家庭，太空競賽正激烈。|\n1994|mod|1994|西元 1994 年|網路時代的開端|蘇聯已解體，南非舉行首次不分種族的大選。全球資訊網剛開始流行。|".split('\n').map(l=>{const [id,g,key,when,n,note,list]=l.split('|');return{id,g,key,when,n,note,list:list?list.split(';').map(e=>{const [zh,t,d]=e.split('~');return{zh,t,d}}):[]}});
+const POL={};"Homo erectus|直立人|Homo erectus|可能披獸皮，沒有確切的衣物證據。|露天營地與岩棚。|沒有明確的儀式遺跡。|狩獵者、守火者、石匠\nNeanderthal|尼安德塔人|Neanderthal|處理過的獸皮，可能用鷹爪與羽毛裝飾。|洞穴與獸骨搭成的遮蔽處。|有埋葬死者的跡象，使用赭石顏料。|獵巨獸的獵人、皮革處理者、照顧傷者的人\nHomo heidelbergensis|海德堡人與早期智人|Homo sapiens|獸皮、貝殼珠與赭石紅色顏料。|岩棚與營地。|以貝殼與赭石做標記。|採集者、赭石匠、追蹤獵人\nDapenkeng culture,Dakapeng culture|大坌坑文化|Dapenkeng culture|可能以樹皮布與植物纖維為衣。|海岸與河口的聚落。|以繩紋陶器聞名，信仰不詳。|漁人、製陶者、獨木舟匠\nJōmon,Late Jomon culture|繩文文化|Jōmon period|麻類織物、玉與貝殼耳飾，髮上插骨簪。|半地下的豎穴住居與環狀聚落。|女性土偶、面具與石圈，祈求豐收與生育。|採集者、陶工、漁人、巫者\nYayoi|彌生文化|Yayoi period|貫頭衣，貴族佩戴勾玉。|高床倉庫與壕溝環繞的村落。|銅鐸祭祀與占骨。|稻農、巫女、鑄銅工匠\nYamato|大和（古墳與飛鳥時代）|Yamato Kingship|上衣下褲、裙裳與勾玉，貴族受中國服制影響。|前方後圓墳，後期出現佛寺。|埴輪環繞陵墓，神道與新傳入的佛教並存。|豪族、渡來工匠、巫女、佛師\nJapan@800|日本平安時代初期|Heian period|貴族服飾逐漸層層疊穿。|平安京的寢殿造宅邸與密教寺院。|陰陽道、密教、怨靈信仰。|貴族、陰陽師、僧侶、檢非違使\nImperial Japan (Fujiwara)|日本平安時代|Heian period|女性著多層的十二單，男性著束帶與直衣。|寢殿造宅邸、池泉庭園、平等院一類的阿彌陀堂。|陰陽道、怨靈與百鬼夜行。|女房作家、陰陽師、武士、牛車侍從\nShogun Japan (Kamakura)|日本鎌倉時代|Kamakura period|武士穿直垂與大鎧，農民穿短衣。|武家館邸、禪寺與大佛。|禪宗、淨土信仰、日蓮。|武士、禪僧、刀匠、琵琶法師\nJapan (Warring States)|日本戰國末到江戶初|Sengoku period|小袖成為主流，武將披陣羽織與當世具足。|天守高聳的城郭與茶室。|禪與茶道，基督教傳入。|武將、忍者、茶人、南蠻商人、鐵砲足輕\nTokugawa shogunate,Japan@1783,Japan@1815|日本江戶時代|Edo period|小袖和服、腰帶越來越寬，町人流行縞紋與家紋。|町家、長屋、歌舞伎劇場。|寺社參拜、怪談、妖怪繪卷。|浪人、藝伎、浮世繪師、町火消、商人\nImperial Japan,Empire of Japan@1914|日本明治到大正|Meiji era|和服與西裝並存，女學生穿袴配靴子。|磚造洋樓與木造町屋並列。|國家神道，新興宗教出現。|女學生、軍人、報社記者、紡織女工\nKoguryo|高句麗|Goguryeo|左衽上衣配寬褲，插羽毛的帽子。|山城與有壁畫的石室墓。|四神圖、祭天的東盟祭。|騎射武士、壁畫工匠、巫者\nSilla,Silia|新羅|Silla|金冠、玉飾與絲織長衣。|佛寺、木塔與瞻星臺。|巫王傳統與佛教，花郎修行。|花郎、僧侶、金匠、天文觀測者\nGoryeo,Korea@1000|高麗|Goryeo|短襦長裙，貴族受宋元影響。|佛寺與青瓷屋瓦。|佛教為國教，印製大藏經。|青瓷工匠、僧侶、武臣\nKorea@1500,Korea@1600,Korea@1700,Korea@1783,Korea@1815,Korea@1880|朝鮮王朝|Joseon|韓服短襖長裙，士人戴黑笠。|韓屋、書院與王宮。|儒家祭祖與民間巫堂並存。|兩班書生、醫女、巫堂、妓生、暗行御史\nXia|夏或二里頭文化|Erlitou culture|麻布與絹，貴族佩綠松石與玉器。|夯土宮殿與作坊。|青銅禮器與龍形綠松石器，夏朝是否對應仍有討論。|鑄銅匠、玉匠、祭司\nZhoa|西周|Western Zhou|上衣下裳、交領右衽，貴族佩玉組。|夯土城牆與宗廟。|祭天祭祖、青銅銘文、占卜。|諸侯、史官、樂師、鑄銅匠\nZhou states,Wu,Yue|春秋戰國各國|Eastern Zhou|深衣流行，趙國改穿胡服騎射。|高臺宮殿與各國長城。|百家爭鳴，楚地巫風盛行。|遊說之士、刺客、鑄劍師、楚地巫者\nQin|秦國|Qin (state)|窄袖深衣，士兵著札甲，髮髻偏向一側。|直道、水渠與高臺宮室。|法家治國，追求不死仙藥。|軍功爵士兵、陶俑匠、方士\nHan|漢朝|Han dynasty|直裾與曲裾深衣，男子戴冠或幘巾。|木造樓閣、石闕與畫像磚墓。|神仙信仰、讖緯、道教興起。|使節、方士、織女、邊塞士卒、史官\nJin|西晉|Jin dynasty (266–420)|寬袖大衫，名士披衣袒胸。|塢堡與早期佛寺。|玄學清談、服五石散、佛道並起。|名士、流民、胡人武士、道士\nToba Wei|北魏|Northern Wei|鮮卑窄袖短衣配褲靴，後來改穿漢式寬衣。|雲岡與龍門石窟、嵩嶽寺塔。|佛教造像極盛。|石窟工匠、鮮卑騎兵、比丘尼、木蘭式女戰士\nJin Empire|南朝齊|Southern Qi|褒衣博帶、高齒木屐。|江南佛寺與園林。|佛教與玄學，志怪小說流行。|清談士人、僧侶、寒門將領\nTang Empire|唐朝|Tang dynasty|女子高腰襦裙與披帛，男子圓領袍配幞頭，也流行胡服。|里坊制的長安城、斗栱雄大的木構佛寺。|佛教、道教、景教與祆教並存，傳奇小說盛行。|胡商、舞姬、詩人、遊俠、女道士\nSong Empire|宋朝|Song dynasty|褙子修長素雅，文人戴東坡巾。|木構樓閣、園林、熱鬧的瓦舍勾欄。|理學、禪宗、城隍與媽祖信仰。|文人、說書人、瓷匠、市舶商人、仵作\nLiao|遼朝|Liao dynasty|契丹髡髮，圓領窄袖袍配靴。|應縣木塔一類的大型佛塔。|佛教與草原薩滿、祭木葉山。|契丹騎士、獵鷹人、蕭氏后族\nJin dynasty (Jurchen)|金朝|Jin dynasty (1115–1234)|女真左衽窄袖袍與辮髮，後期漸用漢服。|中都城、佛塔與戲臺。|薩滿、全真教興起。|女真騎兵、全真道士、雜劇藝人\nMongol Empire|蒙古帝國|Mongol Empire|右衽長袍束腰，貴婦戴高聳的罟罟冠。|可拆卸的蒙古包與移動宮帳。|長生天信仰與薩滿。|騎射手、驛站信使、薩滿、工匠俘虜\nGreat Khanate|元朝|Yuan dynasty|質孫服、辮線袍與罟罟冠，金線織錦盛行。|大都城、白塔與戲臺。|藏傳佛教、伊斯蘭教與景教並存。|雜劇演員、色目商人、驛使、天文學家\nMing Chinese Empire|明朝|Ming dynasty|男子道袍與直身，女子襖裙、馬面裙與雲肩。|紫禁城、園林與徽派民居。|三教合一，民間小說裡滿是神魔。|錦衣衛、書坊主、海商、繡娘、道士\nManchu Empire,Qing Empire|清朝|Qing dynasty|滿族旗裝、馬褂、男子辮髮；漢族女子仍穿襖裙。|四合院、皇家園林、會館。|薩滿祭祀、藏傳佛教、狐仙與鬼故事。|旗人、鏢師、戲子、洋行買辦、書生\nRepublic of China|中華民國初年|Republic of China (1912–1949)|長衫、馬褂、學生裝，旗袍逐漸成形。|石庫門里弄與西式洋樓。|破除迷信運動與民間信仰並存。|報人、新女性學生、軍閥士兵、戲班名角\nChinese warlords|中華民國（軍閥與抗戰時期）|Republic of China (1912–1949)|旗袍、中山裝與長衫。|上海裝飾藝術大樓、里弄。|廟會、扶乩與新式思想並行。|歌女、記者、地下工作者、難民\nTibet,Tibetan Empire,Tufan Empire,Tibetans|西藏（吐蕃與其後政權）|History of Tibet|氆氌長袍、綠松石與珊瑚首飾。|厚牆平頂碉房與寺院。|苯教與藏傳佛教，跳羌姆面具舞。|僧侶、牧民、唐卡畫師、馱鹽商隊\nGöktürks|突厥汗國|First Turkic Khaganate|翻領窄袖長袍配皮靴，束蹀躞帶。|氈帳與石人墓碑。|祭天、祭祖先狼。|騎兵、鐵匠、粟特商人\nUyghurs|回鶻汗國|Uyghur Khaganate|織錦長袍與高冠。|草原上的宮城。|信奉摩尼教。|摩尼教士、馬商、使節\nSouthern Xiongnu|南匈奴|Xiongnu|毛皮與毛織短袍、動物紋金飾。|氈帳。|祭天地與祖先，薩滿。|騎射手、和親公主、金匠\nĐại Việt,Annam|越南（大越）|Đại Việt|交領長衣，男女多留長髮。|佛寺、一柱寺與水上木偶戲臺。|母道、佛教與村落守護神。|科舉士人、水偶藝人、稻農\nFunan|扶南|Funan|布幔圍腰、金飾。|運河旁的高腳屋與磚造神廟。|印度教與佛教。|海商、婆羅門祭司\nKhmer Empire,Chen-La|高棉帝國|Khmer Empire|圍腰布與繁複金冠，上身多裸露。|吳哥窟與巨大水池。|神王崇拜，毗濕奴與佛教。|天女舞者、石匠、象兵\nAyutthaya|大城王國|Ayutthaya Kingdom|絲質圍裙與金飾。|蓮苞形佛塔與運河宮城。|上座部佛教與婆羅門儀式。|外國傭兵、象兵、宮廷舞者\nSukhothai|素可泰王國|Sukhothai Kingdom|圍裙與披肩。|蓮苞佛塔與行走佛像。|上座部佛教。|陶匠、僧侶\nRattanakosin Kingdom,Siam|暹羅（卻克里王朝）|Rattanakosin Kingdom (1782–1932)|絆尾幔圍褲與披肩，後期搭配西式上衣。|大皇宮與彩瓷佛塔。|佛教與精靈信仰。|宮廷女官、泰拳手、華商\nDvaravati|墮羅缽底|Dvaravati|纏腰布與項圈。|磚造佛塔與法輪石刻。|佛教。|僧侶、商人\nPagan,Kingdom of Pagan,Bagan|蒲甘王國|Pagan Kingdom|筒裙與絲披肩。|平原上數千座磚塔。|佛教與納神信仰。|造塔工匠、僧侶\nMataram,East Java,Kediri,Majapahit|爪哇古王國|Mataram Kingdom|蠟染前身的布幔、金飾。|婆羅浮屠與普蘭巴南。|印度教與佛教融合，皮影戲。|石雕匠、皮影師、宮廷舞者\nSrivijaya Empire|室利佛逝|Srivijaya|金飾與絲布。|河口港市與佛塔。|大乘佛教。|航海者、香料商、留學僧\nIndus valley civilization|印度河流域文明|Indus Valley Civilisation|棉布披衣，戴瑪瑙珠。|棋盤街道、磚屋與排水溝。|印章上的獨角獸與坐姿神像，文字尚未解讀。|印章匠、珠飾匠、碼頭商人\nVedic Aryans|吠陀時代的印度|Vedic period|未剪裁的布幅披掛。|木造村落與祭壇。|火祭、梨俱吠陀讚歌。|祭司、戰車武士、牧牛人\nKuru,Magadha,Kosala,Avanti|印度列國時代|Mahajanapadas|棉布圍腰與披肩。|木造城牆的城邦。|佛陀與耆那教大雄在世的時代。|苦行沙門、武士、商隊主\nGupta Empire|笈多王朝|Gupta Empire|薄棉紗麗與圍裙、花環。|阿旃陀石窟與石造神廟。|印度教史詩成形，佛教藝術成熟。|宮廷詩人、天文學家、壁畫師\nChola Empire,Cholas|朱羅王朝|Chola dynasty|絲棉紗麗與厚重金飾。|高塔式的石造神廟。|濕婆信仰，青銅舞王像。|鑄銅匠、神廟舞者、遠洋水手\nSultanate of Delhi|德里蘇丹國|Delhi Sultanate|長袍、頭巾與織錦。|尖拱清真寺與古達明納塔。|伊斯蘭蘇菲與印度教並存。|蘇菲行者、奴隸將軍、弓騎兵\nVijayanagara|毗奢耶那伽羅|Vijayanagara Empire|高帽、絲布與珠寶。|亨比的石造神廟與象房。|印度教節慶盛大。|寶石商、摔角手、神廟工匠\nMughal Empire|蒙兀兒帝國|Mughal Empire|薄棉長袍配寬褲、纏頭與珠寶。|紅砂岩城堡與白大理石陵墓。|伊斯蘭教與印度教交融的宮廷文化。|細密畫家、宮廷樂師、珠寶匠、女官\nMaratha Confederacy,Mahratta states|馬拉塔聯盟|Maratha Confederacy|緊身褲、纏頭巾，女性穿九碼紗麗。|山地要塞。|印度教虔信派。|輕騎兵、堡主、吟遊歌者\nBritish Raj|英屬印度|British Raj|紗麗、庫爾塔與英式制服並存。|殖民建築與火車站。|宗教改革與神智學。|鐵路員工、革命者、茶園工人\nUr|烏爾與蘇美城邦|Sumer|羊毛流蘇長裙，祭司剃髮。|泥磚神塔與城牆。|伊南娜、恩利爾諸神，楔形文字泥板。|書吏、女祭司、金匠、灌溉工\nBabylonia|巴比倫|Babylonia|流蘇羊毛長衣，捲曲鬍鬚。|釉磚城門與神塔。|馬爾杜克崇拜與占星。|占星師、書吏、香料商\nAssyria|亞述|Assyria|繡花流蘇長袍、捲鬍。|人面翼牛守護的宮殿。|亞述神、肝卜。|戰車兵、浮雕匠、宮廷圖書管理者\nHittites|西臺帝國|Hittites|尖頭翹鞋與長袍、圓錐帽。|獅門與石砌城牆。|雷雨神與「千神之國」。|戰車手、鐵匠、法典書記\nEgypt@bc3000,Egypt@bc2000,Egypt@bc1000|古埃及|Ancient Egypt|白色亞麻纏裙與直筒裙、假髮、黑色眼線。|金字塔、石柱神廟與泥磚屋。|歐西里斯與來世審判、木乃伊。|書記、祭司、木乃伊匠、尼羅河船夫\nAchaemenid Empire|波斯阿契美尼德帝國|Achaemenid Empire|百褶長袍、長褲與圓筒帽。|波斯波利斯的百柱大廳。|祆教與聖火。|不死軍、驛站信使、各國進貢使者\nEmpire of Alexander|亞歷山大帝國|Macedonia (ancient kingdom)|希臘長衣與披風，混合波斯服飾。|各地興建的亞歷山大城。|希臘神祇與東方信仰融合。|長槍兵、測量師、隨軍學者\nParthian Empire,Suren Kingdom|安息帝國|Parthian Empire|寬褲、長上衣與繫帶皮靴。|拱頂大廳。|祆教與多元信仰。|重裝騎兵、絲路中間商\nSasanian Empire|薩珊波斯|Sasanian Empire|聯珠紋錦袍、寬褲、高冠。|巨大拱券宮殿與火廟。|祆教為國教，摩尼教興起。|祆教祭司、銀器匠、重騎兵\nGreek city-states|古希臘城邦|Ancient Greece|希頓與希瑪申，亞麻或羊毛布以別針固定。|石柱神廟、露天劇場與廣場。|奧林帕斯諸神、神諭與秘儀。|重裝步兵、哲學家、陶畫家、神諭女祭司\nMinoan|克里特米諾斯文明|Minoan civilization|女性穿層疊荷葉裙，男性著短裙。|多層宮殿與海豚壁畫。|持蛇女神與跳牛儀式。|跳牛者、海商、壁畫師\nRoman Empire,Rome,Rome (Constantinus),Rome (Maximian),Rome (Galerius),Rome (Diocletianus),Western Roman Empire|羅馬帝國|Roman Empire|丘尼卡短衣、公民穿托加，女性披帕拉。|拱券、競技場、浴場與水道。|朱比特諸神、密特拉秘儀、早期基督教。|角鬥士、軍團兵、釋奴商人、女先知\nEtrurians|伊特拉斯坎|Etruscan civilization|圓邊披風與尖頭鞋。|陶瓦神廟與彩繪墓室。|看肝臟與閃電占卜。|占卜師、青銅匠、宴會舞者\nCelts,Boii,Celtiberians|凱爾特人|Celts|格紋羊毛披風、長褲、頸環。|圓形茅屋與山丘堡壘。|德魯伊、聖林與水中獻祭。|德魯伊、吟遊詩人、鐵匠、女戰士\nCarthaginian Empire|迦太基|Ancient Carthage|紫染長袍與玻璃珠。|雙港口與高樓。|巴力與塔妮特。|海商、象兵、染匠\nEastern Roman Empire,Byzantine Empire|拜占庭帝國|Byzantine Empire|絲織達瑪提卡長衣、寶石鑲邊。|大圓頂教堂與馬賽克。|東正教、聖像與修道院。|聖像畫師、宦官、瓦蘭吉衛隊、絲綢工\nFranks,Frankish Kingdom,Carolingian Empire|法蘭克王國|Francia|束腰短衣、綁腿與圓形別針。|木造莊園與石造禮拜堂。|基督教化，同時留有日耳曼習俗。|抄寫僧侶、伯爵、鐵匠\nAnglo-Saxons,Wessex,Mercia,Northumbria,Kent,Essex,Cantia|盎格魯撒克遜諸國|Anglo-Saxons|羊毛長衣以圓別針扣肩。|木造長屋與宴會大廳。|從日耳曼諸神轉信基督教，貝奧武夫史詩。|吟唱詩人、織布女、修士\nDanes,Northmen,Swedes,Norway@1000,Denmark@1000,Sweden@1000|維京時代的北歐|Viking Age|羊毛圍裙裝配橢圓別針、束腰衣與披風。|船形長屋。|奧丁、索爾與盧恩符文，女先知施行塞茲魔法。|造船匠、女先知、戰士、毛皮商\nHoly Roman Empire|神聖羅馬帝國|Holy Roman Empire|中世紀長衣與兜帽，後來流行開衩裝。|哥德教堂、半木造屋與山城。|天主教與宗教改革、獵巫。|行會工匠、騎士、煉金術士、傭兵\nKingdom of France,France@1279,France@1500|法蘭西王國|Kingdom of France|貼身長袍、尖頂高帽，後期流行繡花。|哥德式大教堂與石造城堡。|天主教朝聖、聖物崇拜。|騎士、吟遊詩人、石匠、女隱士\nFrance@1600,France@1700,France@1783|法國波旁王朝|Ancien Régime|男子長外套、假髮與高跟鞋，女子撐裙禮服。|凡爾賽宮與巴洛克庭園。|宮廷占卜、沙龍與啟蒙思想。|宮廷侍女、哲學家、火槍手、裁縫\nFrance@1815,France@1880,France@1914|十九世紀的法國|French Third Republic|高腰帝政裙，後來是撐臀裙與西裝。|奧斯曼式公寓與鑄鐵拱廊街。|唯靈論與象徵主義。|印象派畫家、洗衣女工、咖啡館詩人\nAngevin Empire,England@1000,England@1500,English territory|中世紀英格蘭|England in the Middle Ages|束腰長衣、斗篷與頭巾。|諾曼城堡與大教堂。|聖徒朝聖、民間仙子信仰。|長弓手、磨坊主、修女、吟遊者\nEngland and Ireland|都鐸到斯圖亞特時期的英格蘭|Elizabethan era|輪狀皺領、緊身胸衣與短褲。|半木造劇場與磚造莊園。|宗教衝突、占星與獵巫。|演員、私掠船長、藥草師\nUnited Kingdom@1783,United Kingdom of Great Britain and Ireland|喬治亞到維多利亞時代的英國|Victorian era|高腰裙到撐裙、男子禮帽與燕尾服。|紅磚聯排屋、工廠與水晶宮。|降靈會、哥德小說與聖誕習俗。|偵探、煙囪清潔工、女家教、工程師\nKyivan Rus|基輔羅斯|Kyivan Rus'|亞麻刺繡襯衣、毛皮帽。|木造城塞與洋蔥頂教堂。|剛接受東正教，仍保留斯拉夫神祇。|毛皮商、親兵、修士\nTsardom of Muscovy,Grand Duchy of Moscow|莫斯科公國與沙皇國|Tsardom of Russia|長袍卡夫坦、珍珠頭飾。|克里姆林與洋蔥頂教堂。|東正教、聖愚與家神。|射擊軍、聖愚、鐘匠\nRussian Empire|俄羅斯帝國|Russian Empire|貴族穿西歐禮服，農民穿薩拉凡與襯衫。|巴洛克與新古典宮殿、木造農舍。|東正教、神秘學沙龍。|芭蕾舞者、農奴、革命青年、哥薩克\nUmayyad Caliphate|伍麥亞王朝|Umayyad Caliphate|長袍、頭巾與織帶紋飾。|圓頂清真寺與沙漠宮殿。|伊斯蘭教初期擴張，多宗教並存。|駱駝騎兵、書法家、馬賽克匠\nAbbasid Caliphate|阿拔斯王朝|Abbasid Caliphate|絲綢長袍、纏頭，黑色是官方服色。|圓形的巴格達城與智慧宮。|伊斯蘭學術黃金時代，天方夜譚背景。|翻譯學者、天文學家、說書人、藥劑師\nFatimid Caliphate|法蒂瑪王朝|Fatimid Caliphate|織有銘文的亞麻與絲。|開羅的清真寺與石造城門。|什葉派儀式與節慶。|水晶雕匠、紅海商人\nAyyubid Sultanate|阿尤布王朝|Ayyubid dynasty|長袍配鎖子甲、頭巾。|開羅城堡與學院。|遜尼派復興，對抗十字軍。|騎兵、醫生、使節\nMamluke Sultanate|馬木路克蘇丹國|Mamluk Sultanate|高帽、徽章長袍。|條紋石造清真寺與圓頂墓。|蘇菲教團興盛。|奴隸出身的騎士、玻璃匠、香料商\nIlkhanate|伊兒汗國|Ilkhanate|蒙古長袍配波斯織錦。|藍釉圓頂陵墓與天文臺。|佛教、基督教與伊斯蘭教並存。|天文學家、細密畫家、驛使\nOttoman Empire|鄂圖曼帝國|Ottoman Empire|多層長袍、寬褲與高纏頭，後來改戴費茲帽。|大圓頂清真寺、市集與土耳其浴場。|伊斯蘭教與蘇菲旋轉舞。|禁衛軍、書法家、咖啡館說書人、後宮女官\nSafavid Empire|薩法維波斯|Safavid Iran|絲綢長袍、紅帽與織錦腰帶。|伊斯法罕的藍磚廣場。|什葉派成為國教。|地毯織匠、細密畫家、絲商\nPersia|波斯卡扎爾王朝|Qajar Iran|高黑羊皮帽、收腰長衣。|鏡廳與彩磚宮殿。|什葉派受難劇。|宮廷攝影師、市集商人\nAxum|阿克蘇姆王國|Kingdom of Aksum|白色棉布披衣與金飾。|巨大石碑與石造宮殿。|四世紀起信奉基督教。|象牙商、石匠、修士\nEthiopia,Abyssinia|衣索比亞帝國|Ethiopian Empire|白棉長衣沙瑪與繡邊。|岩石鑿成的教堂與城堡。|正教會、約櫃傳說。|修士、騎士、香草與咖啡商\nMali|馬利帝國|Mali Empire|寬大棉長袍與金飾。|泥磚清真寺與廷巴克圖學院。|伊斯蘭教與傳統信仰，說唱史詩。|吟遊史官、黃金商、學者\nEmpire of Ghana|迦納帝國|Ghana Empire|棉布與黃金飾品。|石造與泥造的雙城。|祖先與蛇神傳說，伊斯蘭商人進入。|鹽商、鐵匠\nSonghai|桑海帝國|Songhai Empire|棉袍、纏頭。|泥造金字塔陵墓。|伊斯蘭教與傳統精靈信仰。|河船水手、抄書人\nCongo|剛果王國|Kingdom of Kongo|細緻的酒椰纖維織布。|柵欄圍起的宮城。|祖靈、恩基西與基督教混合。|織布匠、使節、治療師\nGreat Zimbabwe|大辛巴威|Great Zimbabwe|棉布、銅線與玻璃珠。|不用砂漿的弧形石牆。|祈雨與鳥形石雕。|石匠、黃金商、祈雨者\nOlmec|奧爾梅克|Olmecs|纏腰布、頭盔與玉飾。|土造祭壇與巨石頭像。|人與美洲豹混合的神像。|玉匠、球員、祭司\nTeotihuacan|特奧蒂瓦坎|Teotihuacan|羽毛頭飾與貝殼項鍊。|太陽與月亮金字塔、公寓式院落。|羽蛇神與雨神。|黑曜石匠、壁畫師、祭司\nMaya states,Maya,Mayas,Maya city-states,Maya chiefdoms and states|馬雅城邦|Maya civilization|纏腰布、刺繡惠皮爾、羽冠與玉飾。|階梯神廟、球場與石碑。|曆法、放血儀式、雙胞胎英雄神話。|抄寫員、球員、天文祭司、可可商\nToltec Empire|托爾特克|Toltec|棉甲、羽飾與蝴蝶胸甲。|武士石柱神廟。|羽蛇神傳說。|鷹戰士、石匠\nAztec Empire|阿茲特克|Aztec Empire|棉披風、羽毛盾與豹皮戰衣。|湖上之城與雙神廟。|太陽祭獻、羽蛇神。|豹戰士、羽毛匠、市集商人\nNorte Chico|卡拉爾（小北文明）|Caral–Supe civilization|棉布與植物纖維。|石砌平臺與圓形下沉廣場。|共同儀式與骨笛。|漁網編織者、吹笛者\nChavin|查文文化|Chavín culture|織布與黃金鼻飾。|地下迴廊神廟。|美洲豹與蛇神，神諭儀式。|祭司、金匠\nNazca|納斯卡文化|Nazca culture|彩色披風與羽毛飾。|地面巨畫與磚造金字塔。|祈雨與動物神靈。|織匠、陶匠\nMoche|莫切文化|Moche culture|纏腰布、金耳飾與頭冠。|泥磚金字塔。|人祭與戰士祭司。|肖像陶匠、金匠、海豹獵人\nTiahuanaco Empire,Huari Empire|蒂亞瓦納科與瓦里|Wari Empire|幾何花紋織衣、四角帽。|太陽門與石砌廣場。|持杖神。|道路建造者、織匠\nChimú Empire|奇穆王國|Chimor|羽毛衣與金銀器。|泥磚城昌昌。|月亮崇拜。|金銀匠、灌溉工\nInca Empire|印加帝國|Inca Empire|方形短衣烏恩庫、披肩與流蘇冠。|無縫石牆與山間道路。|太陽神因蒂與山神。|結繩記事官、接力信使、太陽貞女\nViceroyalty of New Spain|新西班牙總督區|New Spain|西班牙服飾混合原住民惠皮爾與絲巾。|巴洛克教堂與銀礦城。|瓜達露佩聖母與亡靈習俗。|銀礦主、修女詩人、馬尼拉大帆船水手\nViceroyalty of Peru|秘魯總督區|Viceroyalty of Peru|蒙面披巾與安地斯織品。|白色火山岩教堂。|天主教與山神信仰混合。|銀礦工、混血畫師\nAboriginal Tasmanians,Australian aboriginal hunter-gatherers,Tasmanian hunter-gatherers|澳洲原住民|Aboriginal Australians|袋鼠皮披風、赭石身體彩繪。|樹皮棚與岩棚。|夢時代、岩畫與歌之路。|追蹤者、說故事的長者、岩畫者\nPolynesians,Maori,Māori,Tuʻi Tonga Empire|玻里尼西亞航海民族|Polynesian culture|樹皮布、羽毛披風與刺青。|石造祭壇與集會屋。|毛伊神話、禁忌塔普。|領航員、刺青師、酋長\nSaami,Sámi,Samis|薩米人|Sámi peoples|馴鹿皮衣與彩色織帶。|圓錐帳篷。|薩滿鼓與約伊克歌。|馴鹿牧人、薩滿\nAinu,Ainus|阿伊努人|Ainu people|樹皮布厚司衣與漩渦紋。|茅葺屋與倉庫。|送熊儀式，萬物皆有神靈。|漁獵者、刺繡女、吟唱者\nScythians,Saka Kingdom,Alans|斯基泰與塞種人|Scythians|尖頂帽、長褲與動物紋金飾。|草原墳丘。|天神與先知，煙浴儀式。|女弓手、金匠、養馬人\nKushan Empire,Kushan Principalities|貴霜帝國|Kushan Empire|長袍、長褲與靴。|犍陀羅佛寺。|佛教、希臘與伊朗神祇並存。|佛像雕刻師、絲路商人\nUSSR|蘇聯|Soviet Union|工作服、軍裝與頭巾。|構成主義、史達林式高樓與預製公寓。|官方無神論，民間仍有迷信。|太空人、工廠女工、異議作家\nGermany@1880,German Empire|德意志帝國|German Empire|西裝、軍禮服、改良洋裝。|磚造工廠與青年風格建築。|唯靈論、人智學。|科學家、礦工、歌舞廳藝人\nGermany@1938|納粹時期的德國|Nazi Germany|制服與傳統民族服裝被政治化。|紀念碑式新古典建築。|政權迫害猶太人、羅姆人等群體，最後演變成大屠殺。|流亡作家、地下抵抗者、藏匿者\nMossi States|莫西王國|Mossi Kingdoms|棉布長衣與面具。|圓形泥屋。|大地祭司與面具舞。|騎兵、面具舞者\nHausa States|豪薩城邦|Hausa Kingdoms|刺繡寬袍與靛藍染布。|浮雕泥牆城市。|伊斯蘭教與波利附身儀式。|染布匠、皮匠\nChagatai Khanate,Timurid Empire|察合台與帖木兒|Timurid Empire|蒙古長袍與織錦。|撒馬爾罕藍色圓頂。|伊斯蘭教與占星。|天文學家、棋手、磚匠".split('\n').forEach(l=>{const [k,zh,en,wear,build,faith,jobs]=l.split('|');const o={zh,en,wear,build,faith,jobs:jobs.split('、')};k.split(',').forEach(x=>POL[x.trim()]=o)});
+const ANC="bc10000|FR,ES|馬格達連文化|Magdalenian|縫製毛皮衣、貝殼與獸牙項鍊。|洞穴入口與帳篷營地。|拉斯科與阿爾塔米拉一帶的洞穴壁畫傳統。|洞穴畫者、骨針縫紉者、馴鹿獵人\nbc10000|US,CA,MX|古印第安人（克洛維斯文化之後）|Clovis culture|縫製獸皮。|移動營地。|不詳。|猛獁象獵人、石矛匠\nbc10000|IL,PS,JO,SY,LB|納圖夫文化|Natufian culture|貝殼頭飾與珠串。|半地下圓屋。|與狗合葬。|採麥人、骨雕者\nbc10000,bc8000|CN|中國早期新石器人群|Xianren Cave|獸皮與植物纖維。|洞穴與河邊營地。|不詳；當地有世界最早的陶器之一。|製陶者、採集野稻的人\nbc8000|TR|哥貝克力石陣與早期新石器|Göbekli Tepe|獸皮與早期織物。|T 形巨石圍成的圓圈，後來有加泰土丘聚落。|刻有狐狸、禿鷹與蠍子的石柱。|石匠、祭儀主持者、宴會獵人\nbc8000|IL,PS,JO,SY,LB|前陶新石器文化|Pre-Pottery Neolithic A|亞麻與獸皮。|耶利哥的石塔與圓屋。|塗灰泥的頭骨。|麥農、牧羊人\nbc5000|CN|仰韶文化與河姆渡文化|Yangshao culture|麻布與早期蠶絲。|半地穴屋與干欄式木屋。|人面魚紋彩陶、骨笛。|彩陶匠、稻農、木船匠\nbc3000|CN|龍山文化與良渚文化|Liangzhu culture|絲麻衣物與玉飾。|夯土城牆與水壩。|玉琮上的神人獸面紋。|玉匠、祭司、築壩工\nbc5000|EG|巴達里與涅伽達早期|Badarian culture|亞麻與皮革、綠色眼影。|蘆葦與泥屋。|屈肢葬與隨葬品。|牧人、陶匠\nbc5000,bc3000|KR|櫛文土器時代|Jeulmun pottery period|獸皮與麻。|半地穴屋。|貝面與獸形飾品。|漁人、陶匠\nbc3000|GB,IE|新石器時代的不列顛|Neolithic British Isles|獸皮與亞麻。|巨石陣與通道墓。|對準冬至太陽的石造建築。|搬石工、觀日者、牧人\nbc3000,bc2000|IN,PK|印度河流域文明|Indus Valley Civilisation|棉布與瑪瑙珠。|磚造棋盤城市。|印章上的神獸，文字未解。|印章匠、商人\nbc2000,bc1000,bc500,bc323,bc200,bc100,bc1|TW|臺灣新石器文化（卑南、圓山等）|Beinan Culture Park|樹皮布、麻布與人獸形玉玦。|石板棺與干欄屋。|以玉器陪葬，面向聖山。|玉匠、稻農、漁人\n100,300,500,700,800,1000,1279|TW|臺灣鐵器時代（十三行等文化）|Shihsanhang Museum of Archaeology|麻布、玻璃珠與金屬飾品。|干欄屋聚落。|人面陶罐、屈肢葬。|煉鐵匠、海上交易者、獵人\n1600|TW|臺灣原住民與海商時代|History of Taiwan|麻布披掛、鹿皮、貝珠衣。|竹木高架屋與會所。|西拉雅祭司尪姨、獵首儀式。|獵鹿人、海盜、日本與中國商人、尪姨\n1783,1815|TW|清治時期的臺灣|Taiwan under Qing rule|閩客襖褲、原住民織布。|三合院、媽祖廟與城牆。|王爺與媽祖信仰、分類械鬥亡魂的義民廟。|墾戶、羅漢腳、番語通事、媽祖廟祝\n100,300|JP|彌生末期（邪馬臺國）|Yamatai|貫頭衣與絹布。|環壕聚落。|女王卑彌呼以巫術治國。|巫女、使者、稻農\nbc1000,bc500,bc323|JP|繩文末到彌生初|Yayoi period|貫頭衣與麻布。|環壕聚落。|銅鐸祭祀。|稻農、巫者\nbc500,bc323,100,300|KR|三韓與古朝鮮|Gojoseon|麻與絲的上衣下褲。|支石墓與木槨墓。|蘇塗聖地與春秋祭天。|鐵匠、天君祭司\nbc2000,bc1000|GR|邁錫尼文明|Mycenaean Greece|荷葉裙、短衣與金面具。|巨石城牆與獅門。|早期希臘諸神與線形文字 B。|戰士王、陶匠、書記\n1880|TW|清末的臺灣|Taiwan under Qing rule|閩客襖褲、洋布漸多。|三合院、洋行與鐵路工程。|王爺、媽祖與大眾廟。|茶商、買辦、樟腦工、傳教士\n1914,1938|TW|日治時期的臺灣|Taiwan under Japanese rule|和服、大襟衫與洋裝並存。|紅磚官廳、巴洛克街屋、日式宿舍。|廟會、神社、布袋戲。|文協青年、藝旦、甘蔗農、女學生、保正\n1945,1960|TW|戰後的臺灣|Taiwan|洋裝、中山裝、麵粉袋內褲。|眷村、違章建築與新市鎮。|廟會復興、一貫道、鬼故事。|眷村孩子、流亡學生、白色恐怖受難者、歌仔戲演員".split('\n').map(l=>{const [s,c,zh,en,wear,build,faith,jobs]=l.split('|');return{s:s.split(','),c:c.split(','),zh,en,wear,build,faith,jobs:jobs.split('、')}});
+const EraGlobe=(()=>{
+const HG=['pre','neo','anc','cla','med','ren','ind','mod'],hist=s=>HG.includes(s?.g);
+const GN={cos:'宇宙',ear:'地球初生',deep:'古大陸',pre:'史前',neo:'新石器',anc:'上古',cla:'古典時代',med:'中世紀',ren:'大航海與近世',ind:'工業時代',mod:'二十世紀'};
+// 海、陸、岸線、字、格線、疆域色盤、天空
+const LOOK={
+ pre:['#b9a67c','#d8c596','#6d5633','#3d2c17','#7a6340',['#cdb07a','#c39a66','#d6bd8a','#b98d5e'],['#a48a5c','#dccb9f']],
+ neo:['#b3b08a','#dccb9c','#6d5633','#3d2c17','#7a6340',['#cfae78','#bfa36a','#d9bb86','#b3925a','#c7b27c'],['#a99b70','#e0d2a8']],
+ anc:['#9fb0a0','#e2cf9c','#7a5a30','#3f2a12','#80683f',['#d5a86a','#c98d5a','#dcc07f','#b9a463','#cf9c78'],['#b8a577','#eadcb0']],
+ cla:['#97b0ac','#e6d6a8','#76552c','#3f2a12','#7d6a45',['#d49a6a','#b9ad6b','#cfa455','#c08468','#a9b083','#dcbf86'],['#b3a67e','#ebdfb8']],
+ med:['#9cb3ab','#ead9ad','#6b4c28','#38240f','#7b6744',['#c98a6b','#a7ad74','#d6b160','#93a596','#bd9a86','#d9c48b','#b58f5a'],['#b0a684','#efe4c2']],
+ ren:['#a9c0ba','#f0e2ba','#6a4a2a','#362311','#7a6a4c',['#d79b86','#b5c08a','#e4c46e','#9fb9b4','#cfa9b0','#e0cd96','#c4a77c'],['#b9b79a','#f3ead0']],
+ ind:['#a9c5cc','#f1e8cc','#5f5038','#2f2719','#75705c',['#dca595','#b7c999','#ecd486','#a5c2ca','#d3b3c6','#e6d4ab','#c9b08e'],['#a9bcc0','#eef0e2']],
+ mod:['#a5c6d4','#f2eedd','#5a5a50','#26282a','#748088',['#e0aaa0','#b2cfa3','#f0dc92','#a3c4d6','#cdb4d4','#ecd9b5','#a9d1c4'],['#9dbdd0','#e8eff0']],
+ deep:['#2f6d86','#8c9a5b','#e6dcae','#fbf6e2','#bfe0e2',['#8f9c5c','#a39a5e','#7f9258','#b0a169'],['#5a8ea6','#cfe2e2']],
+ ear:['#3a1710','#5a3220','#ff8a3c','#ffe9c9','#c96a3a',[],['#3a1a12','#8a4a2c']],
+ cos:['#05060f','#05060f','#ffffff','#f3efff','#3a3d66',[],['#03040a','#0c1026']]};
+const DEEP={d1000:['#3f6f7c','#a3805a'],d700:['#c6dfe8','#f4f8f8'],d570:['#357486','#a88a63'],d520:['#2f7d8c','#a98c66'],d450:['#2f7f93','#a18a62'],d420:['#2e7a90','#94905e'],d380:['#2c7089','#7f9357'],d310:['#2b6a7c','#5f8a4c'],d252:['#3a6377','#b0804f'],d220:['#35708a','#b98f57'],d150:['#2d7590','#7c9a54'],d90:['#2a82a0','#6f9c55'],d66:['#3b5566','#7d6a4c'],d50:['#2b80a0','#5f9a50'],d20:['#2f7698','#9aa45c'],d4:['#336f93','#a5a062']};
+const EARTH={ear2:['#4a7a68','#6b5a43'],ear3:['#8d4e38','#5e3a2a'],ear4:['#4b7f90','#9a7a58'],ear1:['#33130c','#33130c'],cos1:['#4a1206'],cos2:['#6a4a30'],cos3:['#05060f'],cos4:['#070716'],cos5:['#0a0a14']};
+const BASE=['wood','town','water','river','road','house','sat','places','c','cl','a','al'];
+let st=null,data=null,feats=[],ready0=false,hov=null,TW=null,towns=[],regs=[],regP=Promise.resolve(),want=null;let regOn=true;try{regOn=localStorage.getItem('atlas-reg')!=='0'}catch{}
+const yr=k=>k.startsWith('bc')?-k.slice(2):+k;
+const on=()=>!!st,byId=id=>STAGES.find(s=>s.id===id);
+const RAW='https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_',GWS='https://gws.gplates.org/reconstruct/coastlines/?model=MERDITH2021&time=';
+const IX={"v":"a114192a","n":2380246,"k":{"c":[0,104287],"p":[104287,1874],"hbc123000":[106161,27085],"hbc10000":[133246,28976],"hbc8000":[162222,28990],"hbc5000":[191212,41152],"hbc3000":[232364,29858],"hbc2000":[262222,32841],"hbc1000":[295063,34029],"hbc500":[329092,34814],"hbc323":[363906,34576],"h100":[398482,37223],"h300":[435705,36208],"h500":[471913,36681],"h700":[508594,37928],"h800":[546522,37289],"h1000":[583811,39387],"h1200":[623198,39517],"h1279":[662715,38301],"h1400":[701016,38742],"h1500":[739758,42319],"h1600":[782077,64924],"h1700":[847001,65285],"h1783":[912286,66254],"h1815":[978540,53210],"h1880":[1031750,48578],"h1914":[1080328,46694],"h1938":[1127022,48647],"h1945":[1175669,49511],"h1960":[1225180,48036],"h1994":[1273216,50971],"d1000":[1324187,10761],"d700":[1334948,12740],"d570":[1347688,19929],"d520":[1367617,22134],"d450":[1389751,22500],"d420":[1412251,22188],"d380":[1434439,31076],"d310":[1465515,33074],"d252":[1498589,34298],"d220":[1532887,35215],"d150":[1568102,39882],"d90":[1607984,44094],"d66":[1652078,45718],"d50":[1697796,47320],"d20":[1745116,50599],"d4":[1795715,51839],"rbc1000":[1847554,1513],"rbc500":[1849067,9370],"rbc323":[1858437,5863],"r100":[1864300,9847],"r300":[1874147,9047],"r500":[1883194,7350],"r700":[1890544,5602],"r800":[1896146,13520],"r1000":[1909666,12835],"r1200":[1922501,9205],"r1279":[1931706,11145],"r1500":[1942851,28098],"r1600":[1970949,42069],"r1700":[2013018,52903],"r1783":[2065921,61312],"r1815":[2127233,59331],"r1880":[2186564,67845],"r1914":[2254409,59762],"r1938":[2314171,51550],"r1945":[2365721,13231],"rbc3000":[2378952,647],"rbc2000":[2379599,647]}},BIN=new URL('atlas-era.bin?v='+IX.v,location.href).href,mem={};let whole=null,wholeP=null;
+// atlas-era.bin 是許多小段接起來的檔案：先只要目前這個時代的那一段，其餘的在背景慢慢收好
+const unzip=b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+const store0=async()=>{try{const c=await caches.open('atlas-era-2'),r=await c.match(BIN);if(r)whole=await r.arrayBuffer()}catch{}};
+const kept=location.protocol==='file:'?Promise.resolve():store0();
+function part(k){
+  return mem[k]||(mem[k]=(async()=>{
+    if(location.protocol==='file:'||!IX.k[k])throw Error('none');await kept;const [o,n]=IX.k[k];let b;
+    if(whole)b=whole.slice(o,o+n);
+    else{const r=await fetch(BIN,{headers:{Range:`bytes=${o}-${o+n-1}`}});if(!r.ok)throw Error(r.status);b=await r.arrayBuffer();if(r.status!==206){if(b.byteLength===IX.n)whole=b;b=b.slice(o,o+n)}}
+    return unzip(b)})().catch(e=>{delete mem[k];throw e}));
+}
+function prefetch(){
+  return wholeP||(wholeP=(async()=>{await kept;if(whole||location.protocol==='file:')return;const r=await fetch(BIN,{priority:'low'});if(!r.ok)throw 0;const b=await r.arrayBuffer();if(b.byteLength!==IX.n)return;whole=b;
+    try{const g=await caches.open('atlas-geo-1');for(const k of await g.keys())if(k.url.includes('atlas-era.json'))await g.delete(k);await caches.delete('atlas-era-2');await(await caches.open('atlas-era-2')).put(BIN,new Response(b))}catch{}})().catch(()=>{wholeP=null}));
+}
+async function load(s){
+  if(!hist(s)&&s.g!=='deep')return{l:[],s:[],n:[]};
+  let shown=false;const w=setTimeout(()=>{shown=true;progN++;prog('載入古代地圖')},450);
+  try{
+    if(s.g==='deep'){const [d,p]=await Promise.all([part('d'+s.key),part('p')]);data={p};return d}
+    const [d,c]=await Promise.all([part('h'+s.key),part('c').catch(()=>null)]);if(c)TW=c;return d
+  }catch{}finally{clearTimeout(w);if(shown)prog(null)}
+  const j=await getBig(s.g==='deep'?GWS+s.key:RAW+s.key+'.geojson','載入古代地圖'),mp=g=>!g?[]:g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+  if(s.g==='deep')return{l:j.features.map(f=>[f.properties?.pid||0,mp(f.geometry)]),s:[],n:[]};
+  const m=new Map();j.features.forEach(f=>{const p=f.properties,k=p.NAME||'',a=m.get(k)||[k,p.SUBJECTO&&p.SUBJECTO!==k?p.SUBJECTO:'',p.BORDERPRECISION||1,[]];a[3].push(...mp(f.geometry));m.set(k,a)});
+  return{l:[...m.values()]};
+}
+const area=r=>{let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=(r[j][0]-r[i][0])*(r[j][1]+r[i][1]);return Math.abs(a/2)};
+const biggest=mp=>mp.reduce((b,q)=>{const a=area(q[0]);return a>b[0]?[a,q]:b},[0,mp[0]]);
+function inner(q){ // 多邊形內部的代表點
+  const r=q[0];let x0=180,x1=-180,y0=90,y1=-90;r.forEach(c=>{x0=Math.min(x0,c[0]);x1=Math.max(x1,c[0]);y0=Math.min(y0,c[1]);y1=Math.max(y1,c[1])});
+  let best=[(x0+x1)/2,(y0+y1)/2],bw=-1;
+  for(const f of[.5,.4,.6,.3,.7]){const y=y0+(y1-y0)*f+1e-4,xs=[];for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))}
+    xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2){const w=(xs[i+1]-xs[i])*(1-Math.abs(f-.5));if(w>bw){bw=w;best=[(xs[i]+xs[i+1])/2,y]}}}
+  return best;
+}
+const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
+const OWN={UK:'英屬',GB:'英屬',France:'法屬',FR:'法屬',Portugal:'葡屬',Spain:'西屬',Dutch:'荷屬',Italy:'義屬',USA:'美屬'};
+function modernName(en){const f=ne0?.find(f=>f.properties.NAME===en||f.properties.NAME_EN===en||f.properties.NAME_LONG===en);return f?f.properties['NAME_'+nekey().toUpperCase()]||'':''}
+const polOf=(n,s=st)=>POL[n+'@'+s?.id]||POL[n]||null;
+function zhOf(n,s=st){
+  if(!n)return'沒有留下國名的地區';if(MY!=='zh')return n;
+  const p=polOf(n,s);if(p)return p.zh;if(HZH[n])return HZH[n];
+  const m=n.match(/^(.*?) \((.+)\)$/);if(m){const b=HZH[m[1]]||modernName(m[1]);if(b)return OWN[m[2]]?OWN[m[2]]+b:b}
+  return modernName(n)||n;
+}
+const SN=n=>({中華人民共和國:'中國',中華民國:'臺灣',朝鮮民主主義人民共和國:'北韓',大韓民國:'韓國',俄羅斯聯邦:'俄羅斯'})[n]||n;
+const cname=cc=>{const f=ne0?.find(f=>f.properties.ISO_A2_EH===cc);return f?SN(f.properties['NAME_'+nekey().toUpperCase()]||f.properties.NAME):''};
+const inMP=(x,y,mp)=>mp.some(q=>inRing(x,y,q[0])&&!q.slice(1).some(h=>inRing(x,y,h)));
+const modernAt=ll=>{const f=ne0?.find(f=>{const g=f.geometry;return inMP(ll[0],ll[1],g.type==='Polygon'?[g.coordinates]:g.coordinates)});return f?.properties||null};
+
+// ---- 地圖圖層 ----
+const FC=f=>({type:'FeatureCollection',features:f});
+const setD=(id,f)=>map.getSource(id).setData(FC(f));
+function art(draw,w=64){const c=document.createElement('canvas');c.width=c.height=w;const x=c.getContext('2d');x.strokeStyle=x.fillStyle='#4d3517';x.lineWidth=2;x.lineCap=x.lineJoin='round';draw(x,w);return x.getImageData(0,0,w,w)}
+function layers(){
+  if(ready0)return;ready0=true;
+  ['eraS','eraL','eraX','eraC','eraN','eraE','eraO','eraT','eraR','eraRp'].forEach(id=>map.addSource(id,{type:'geojson',data:empty,...(id==='eraL'||id==='eraR'?{generateId:true}:{})}));
+  const add=l=>map.addLayer(l,'picked');
+  add({id:'eraS',type:'fill',source:'eraS',paint:{'fill-color':'#5fa3b0','fill-opacity':.55,'fill-antialias':false}});
+  add({id:'eraG',type:'line',source:'eraL',paint:{'line-color':'#6b4c28','line-opacity':.2,'line-width':['interpolate',['linear'],['zoom'],0,5,5,16],'line-blur':4}});
+  add({id:'eraL',type:'fill',source:'eraL',paint:{'fill-color':['get','c'],'fill-opacity':['case',['boolean',['feature-state','h'],false],1,.88]}});
+  add({id:'eraB',type:'line',source:'eraL',paint:{'line-color':'#6b4c28','line-width':['interpolate',['linear'],['zoom'],0,.6,5,1.8],'line-opacity':.75}});
+  // 朝代裡的各地區：放大之後才出現
+  add({id:'eraRf',type:'fill',source:'eraR',minzoom:2.1,paint:{'fill-color':['match',['%',['get','i'],4],0,'#fff6d8',1,'#8a5a2c',2,'#d9a066','#5f7a5a'],'fill-opacity':['case',['boolean',['feature-state','h'],false],.42,['match',['%',['get','i'],4],0,.16,1,.10,2,.14,.12]]}});
+  add({id:'eraRl',type:'line',source:'eraR',minzoom:2.1,paint:{'line-color':'#5a3a1c','line-width':['interpolate',['linear'],['zoom'],2,.5,6,1.4],'line-dasharray':[3,2],'line-opacity':['interpolate',['linear'],['zoom'],2.1,0,2.8,.75]}});
+  add({id:'eraX',type:'line',source:'eraX',paint:{'line-color':['get','c'],'line-width':['get','w'],'line-blur':['get','b'],'line-opacity':['get','o']}});
+  add({id:'eraC',type:'circle',source:'eraC',paint:{'circle-color':['get','c'],'circle-radius':['interpolate',['linear'],['zoom'],0,['*',['get','r'],.6],4,['*',['get','r'],4]],'circle-blur':['get','b'],'circle-opacity':['get','o'],'circle-pitch-alignment':'map'}});
+  map.addImage('o-wave',art(x=>{for(const y of[24,38]){x.beginPath();x.moveTo(8,y);x.bezierCurveTo(16,y-9,22,y-9,28,y);x.bezierCurveTo(34,y-9,42,y-9,50,y);x.stroke()}}));
+  map.addImage('o-ship',art(x=>{x.beginPath();x.moveTo(8,42);x.quadraticCurveTo(32,58,56,42);x.lineTo(50,42);x.lineTo(14,42);x.closePath();x.stroke();[[22,16],[36,10]].forEach(([a,b])=>{x.beginPath();x.moveTo(a,42);x.lineTo(a,b);x.moveTo(a,b+3);x.quadraticCurveTo(a+18,b+14,a,38);x.stroke()});x.beginPath();x.moveTo(36,10);x.lineTo(46,7);x.lineTo(36,4);x.stroke()}));
+  map.addImage('o-beast',art(x=>{x.beginPath();x.moveTo(4,44);x.bezierCurveTo(8,24,18,24,20,42);x.bezierCurveTo(24,26,34,26,36,42);x.bezierCurveTo(38,16,52,10,58,20);x.lineTo(50,24);x.stroke();x.beginPath();x.arc(52,17,1.6,0,7);x.fill();x.beginPath();x.moveTo(2,48);x.lineTo(60,48);x.stroke()}));
+  map.addImage('o-rose',art((x,w)=>{const c=w/2;x.lineWidth=1.5;x.beginPath();x.arc(c,c,c*.62,0,7);x.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?c*.55:c*.95;x.beginPath();x.moveTo(c,c);x.lineTo(c+Math.cos(a+.35)*c*.2,c+Math.sin(a+.35)*c*.2);x.lineTo(c+Math.cos(a)*r,c+Math.sin(a)*r);x.lineTo(c+Math.cos(a-.35)*c*.2,c+Math.sin(a-.35)*c*.2);x.closePath();i%2?x.stroke():x.fill()}},128));
+  add({id:'eraO',type:'symbol',source:'eraO',layout:{'icon-image':['get','i'],'icon-size':['interpolate',['linear'],['zoom'],0,['*',['get','s'],.55],4,['*',['get','s'],1.3]],'icon-pitch-alignment':'map','icon-rotation-alignment':'map','icon-allow-overlap':true},paint:{'icon-opacity':.55}});
+  const near=['<=',['get','r'],['step',['zoom'],16,1.6,34,2.4,70,3.2,150,4,340,5,700,6,9999]];
+  add({id:'eraTc',type:'circle',source:'eraT',filter:near,paint:{'circle-color':['case',['get','k'],'#a8432a','#5c4326'],'circle-stroke-color':'#fff3d2','circle-stroke-width':1.2,'circle-radius':['interpolate',['linear'],['zoom'],0,['case',['get','k'],2.6,1.8],6,['case',['get','k'],6,4.5]]}});
+  map.addLayer({id:'eraTn',type:'symbol',source:'eraT',filter:near,layout:{'text-field':['get','t'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],1,10.5,6,15],'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':.55,'text-justify':'auto','symbol-sort-key':['get','r'],'text-max-width':8},paint:{'text-color':'#5a1f12','text-halo-color':'#fbeecb','text-halo-width':1.5}});
+  map.addLayer({id:'eraRn',type:'symbol',source:'eraRp',minzoom:2.5,layout:{'text-field':['get','t'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],2.5,['*',['get','z'],.8],6,['*',['get','z'],1.45]],'symbol-sort-key':['-',0,['get','a']],'text-max-width':7,'text-letter-spacing':.12},paint:{'text-color':'#6a3f16','text-halo-color':'#f6e8c0','text-halo-width':1.3,'text-opacity':.92}});
+  // 拉丁字母的地名要另外下載字型，所以分成兩層，字型載不到也不影響中文
+  ['eraE','eraN'].forEach(nid=>map.addLayer({id:nid,type:'symbol',source:nid,layout:{'text-field':['get','t'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],0,['*',['get','z'],.75],4,['*',['get','z'],1.5]],'text-max-width':7,'symbol-sort-key':['-',0,['get','a']],'text-letter-spacing':.08},paint:{'text-color':'#38240f','text-halo-color':'#f0e2ba','text-halo-width':1.4}}));
+  map.on('mousemove','eraL',e=>{if(!st)return;const f=e.features[0];tip.setLngLat(e.lngLat);if(hov===f.id)return;out();hov=f.id;map.setFeatureState({source:'eraL',id:hov},{h:true});
+    tip.setLngLat(e.lngLat).setHTML(`<b>${esc(title(feats[f.id],e.lngLat.wrap()))}</b><div>${esc(st.n)}・${esc(st.when)}</div>`).addTo(map)});
+  map.on('mouseleave','eraL',out);
+  map.on('mousemove','eraTc',e=>{if(!st)return;const t=towns[e.features[0].properties.i];if(!t)return;out();map.getCanvas().style.cursor='pointer';tip.setLngLat([t.x,t.y]).setHTML(`<b>${esc(t.name)}</b><div>${esc(t.d||st.when)}</div>`).addTo(map)});
+  map.on('mousemove','eraRf',e=>{if(!st)return;const f=e.features[0],t=regs[f.id];if(!t)return;tip.setLngLat(e.lngLat);if(hrg===f.id)return;rout();hrg=f.id;map.setFeatureState({source:'eraR',id:hrg},{h:true});
+    const L=feats[hov];tip.setHTML(`<b>${esc(t.name)}</b><div>${esc([L?title(L,e.lngLat.wrap()):'',st.when].filter(Boolean).join('・'))}</div>`).addTo(map)});
+  map.on('mouseleave','eraRf',rout);
+  map.on('mouseleave','eraTc',()=>{map.getCanvas().style.cursor='';tip.remove()});
+  map.on('click',e=>{ // 古代地圖上任何地方都能點
+    if(!st)return;const ll=e.lngLat.wrap();
+    if(st.g==='cos'||st.g==='ear'){pin.setLngLat(ll).addTo(map);stop();show({ll:[ll.lng,ll.lat],eraP:st.id});return}
+    const {x,y}=e.point,n=innerWidth<820?13:7,tw=map.queryRenderedFeatures([[x-n,y-n],[x+n,y+n]],{layers:['eraTc','eraTn']})[0];if(tw){goTown(towns[tw.properties.i]);return}
+    const rf=map.getZoom()>=2.6&&map.queryRenderedFeatures(e.point,{layers:['eraRf']})[0];if(rf&&regs[rf.id]){goReg(regs[rf.id],[ll.lng,ll.lat]);return}
+    const f=map.queryRenderedFeatures(e.point,{layers:['eraL']})[0];if(!f)return;go(feats[f.id],[ll.lng,ll.lat]);
+  });
+}
+let hrg=null;function rout(){if(hrg!=null){map.setFeatureState({source:'eraR',id:hrg},{h:false});hrg=null}}
+function out(){if(hov!=null){map.setFeatureState({source:'eraL',id:hov},{h:false});hov=null;tip.remove()}}
+const geomOf=f=>({type:'MultiPolygon',coordinates:f.mp});
+function go(f,ll,fast){pin.setLngLat(ll).addTo(map);outline(geomOf(f));pushView();const b=mainBounds({type:'MultiPolygon',coordinates:[biggest(f.mp)[1]]});if(b)flyBounds(b,st.g==='deep'?3:4.6,fast||1200);show({ll,eraP:st.id})}
+// 城鎮：[英文名, 今名, 經度, 緯度, [[當時的名稱, 查詢用英文, 介紹]…]]
+function setTowns(s){
+  towns=(hist(s)&&TW?.g[s.id]||[]).map(([i,k,p],r)=>{const t=TW.t[i],g=t[4][k];return{i:r,id:i,x:t[2],y:t[3],en:g?g[1]:t[0],key:t[0],now:t[1],zh:g?g[0]:t[1],name:MY==='zh'?(g?g[0]:t[1]):(g?g[1]:t[0]),d:g?.[2]||'',old:!!g,p}});
+  setD('eraT',towns.map(t=>pt(t.x,t.y,{t:t.name,i:t.i,r:t.i,k:t.old})));
+}
+const nearTown=(ll,d=.35)=>{let b=null;for(const t of towns){const k=Math.hypot((t.x-ll[0])*Math.cos(ll[1]*Math.PI/180),t.y-ll[1]);if(k<d){d=k;b=t}}return b};
+// 朝代裡的地區：[名稱, 查詢用英文, 文化介紹, 單位, 範圍]
+function setRegs(s){
+  regs=[];setD('eraR',[]);setD('eraRp',[]);regP=Promise.resolve();if(!s||!hist(s)||!IX.k['r'+s.id])return;
+  regP=part('r'+s.id).then(a=>{if(st!==s)return;regs=a.map((r,i)=>({i,rid:i,zh:r[0],en:r[1],key:r[1],d:r[2],unit:r[3],mp:r[4],now:'',name:MY==='zh'?r[0]:r[1]}));drawRegs()}).catch(()=>{});
+}
+function drawRegs(){
+  if(!regOn){setD('eraR',[]);setD('eraRp',[]);return}
+  setD('eraR',regs.map(t=>({type:'Feature',properties:{i:t.i},geometry:geomOf(t)})));
+  setD('eraRp',regs.map(t=>{const [a,q]=biggest(t.mp),c=inner(q);return pt(c[0],c[1],{t:t.name,a,z:Math.max(9.5,Math.min(14,9+Math.sqrt(a)*.7))})}));
+}
+const regAt=ll=>regs.find(t=>inMP(ll[0],ll[1],t.mp))||null;
+function goReg(t,ll,ms=1100){ll=ll||inner(biggest(t.mp)[1]);pin.setLngLat(ll).addTo(map);outline(geomOf(t));pushView();const b=mainBounds({type:'MultiPolygon',coordinates:[biggest(t.mp)[1]]});if(b)flyBounds(b,6.4,ms);show({ll,eraP:st.id,reg:t.i})}
+const landOf=t=>feats.find(f=>inMP(t.x,t.y,f.mp))||null;
+function goTown(t,ms=1100){const ll=[t.x,t.y],f=landOf(t);pin.setLngLat(ll).addTo(map);outline(f?geomOf(f):null);pushView();map.flyTo({center:ll,zoom:Math.max(4.4,Math.min(6,map.getZoom())),padding:PAD(),duration:ms});show({ll,eraP:st.id,town:t.id})}
+async function find(q){ // 搜尋框：先找這個時代的城鎮和國家
+  if(st.g==='cos'||st.g==='ear'){toast('<b><span class="ui">那時還沒有這個地方</span></b><span class="ui">請先把時間軸移到比較晚的時代。</span>');return true}
+  if(!hist(st))return false;
+  const n=x=>(x||'').toLowerCase().replace(/[\s市城]/g,''),k=n(q)||q,hit=a=>a.some(x=>n(x)===k);
+  let t=towns.find(t=>hit([t.zh,t.now,t.en,t.key]))||(k.length>1&&towns.find(t=>[t.zh,t.now,t.key].some(x=>n(x).startsWith(k))));
+  if(t){goTown(t);return true}
+  await regP;const rg=regs.find(t=>hit([t.zh,t.en]))||(k.length>1&&regs.find(t=>n(t.zh).includes(k)));if(rg&&!feats.some(f=>f.n&&hit([zhOf(f.n)]))){goReg(rg);return true}
+  const f=feats.filter(f=>f.n&&(hit([zhOf(f.n),f.n])||k.length>1&&n(zhOf(f.n)).includes(k))).sort((a,b)=>b.a-a.a)[0];if(f){go(f,inner(biggest(f.mp)[1]));return true}
+  // 這個時代沒有：找最接近、而且用過這個名字的時代
+  if(TW){const was=st,by=a=>a.sort((a,b)=>Math.abs(yr(a.key)-yr(was.key))-Math.abs(yr(b.key)-yr(was.key)))[0],say=m=>toast(`<b>${esc(was.when)}<span class="ui">沒有這個地方的紀錄</span></b><span class="ui">已改到最接近的時代</span>：${esc(m.when)}`);
+    let i=TW.t.findIndex(t=>hit([t[1],t[0]])),ok=()=>true;
+    if(i<0){i=TW.t.findIndex(t=>t[4].some(g=>hit([g[0],g[1]])));if(i>=0)ok=x=>x[1]>=0&&hit(TW.t[i][4][x[1]].slice(0,2))}
+    if(i>=0){const m=by(STAGES.filter(s=>TW.g[s.id]?.some(x=>x[0]===i&&ok(x))));if(m){await set(m.id,true);const t=towns.find(t=>t.id===i);if(t)goTown(t);say(m);return true}}
+    const rm=by(STAGES.filter(s=>TW.r?.[s.id]?.some(x=>hit([x]))));if(rm){await set(rm.id,true);await regP;const t=regs.find(t=>hit([t.zh]));if(t){goReg(t);say(rm);return true}}
+    const has=(s,x)=>hit([zhOf(x,s),x])||k.length>1&&n(zhOf(x,s)).includes(k),m=by(STAGES.filter(s=>TW.n?.[s.id]?.some(x=>has(s,x))));
+    if(m){await set(m.id,true);const f=feats.filter(f=>f.n&&has(m,f.n)).sort((a,b)=>b.a-a.a)[0];if(f)go(f,inner(biggest(f.mp)[1]));say(m);return true}}
+  return false;
+}
+const title=(f,ll)=>{if(!f)return'';if(st.g==='deep'){const c=(data?.p?.[f.pid]||[]).map(cname).filter(Boolean);return c.length?'今天的'+c.slice(0,2).join('、')+'一帶':'古代陸塊'}
+  const a=ancOf(ll);return a&&(!f.n||a.c[0]==='TW'||!polOf(f.n))?a.zh:zhOf(f.n)};
+function ancOf(ll){if(!ll||!hist(st))return null;const m=modernAt(Array.isArray(ll)?ll:[ll.lng,ll.lat]);return m?ANC.find(a=>a.s.includes(st.id)&&a.c.includes(m.ISO_A2_EH)):null}
+// 固定亂數，讓同一個時代每次看起來一樣
+const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const pt=(x,y,p)=>({type:'Feature',properties:p,geometry:{type:'Point',coordinates:[((x+540)%360)-180,Math.max(-85,Math.min(85,y))]}});
+const ln=(c,p)=>({type:'Feature',properties:p,geometry:{type:'LineString',coordinates:c}});
+function scene(s){
+  const r=rng(hash(s.id)+11),C=[],X=[],sp=()=>[r()*360-180,Math.asin(r()*2-1)*180/Math.PI],pickc=a=>a[r()*a.length|0];
+  const many=(n,f)=>{for(let i=0;i<n;i++)f(...sp(),i)};
+  if(s.id==='ear1'){for(let i=0;i<150;i++){let [x,y]=sp(),a=r()*6.283;const c=[[x,y]];for(let k=0;k<9;k++){a+=(r()-.5)*1.5;x+=Math.cos(a)*5;y=Math.max(-80,Math.min(80,y+Math.sin(a)*4));c.push([x,y])}X.push(ln(c,{c:'#ff5a1f',w:7,b:6,o:.55}),ln(c,{c:pickc(['#ffb347','#ffd27a','#ff7a2a']),w:1.6,b:.3,o:1}))}
+    many(90,(x,y)=>C.push(pt(x,y,{c:'#ff7a2a',r:8+r()*18,b:1,o:.5})))}
+  const blob=(x,y,q,n=22)=>{const c=[];const f=r()*6;for(let i=0;i<n;i++){const t=i/n*6.283,k=q*(.72+.2*Math.sin(t*3+f)+.16*r());c.push([x+k*Math.cos(t)/Math.max(.35,Math.cos(y*Math.PI/180)),Math.max(-80,Math.min(80,y+k*Math.sin(t)))])}c.push(c[0]);return[c]};
+  const L=[];
+  if(s.id==='ear2'){many(34,(x,y)=>{y*=.75;L.push([0,[blob(x,y,1.6+r()*3.6)]]);if(r()<.6)C.push(pt(x,y,{c:'#ff7a3a',r:3,b:.6,o:.9}))})}
+  if(s.id==='ear3'){many(26,(x,y)=>L.push([0,[blob(x,y*.75,3+r()*5)]]));many(150,(x,y)=>C.push(pt(x,y,{c:'#b9603c',r:16+r()*26,b:1,o:.3})))}
+  if(s.id==='ear4'){[[80,5,24],[112,18,22],[98,-20,20],[60,28,15],[130,-8,16],[84,-42,12]].forEach(([x,y,q])=>L.push([0,[blob(x,y,q,40)]]));many(9,(x,y)=>L.push([0,[blob(x-120,y*.6,2+r()*3)]]))}
+  return{C,X,L};
+}
+const DECO=[['o-rose',-140,-38,1.1],['o-rose',78,-42,1],['o-ship',-38,28,.95],['o-ship',68,-6,.9],['o-ship',155,18,.9],['o-ship',-110,8,.9],['o-ship',-8,-32,.85],['o-beast',-30,-18,1],['o-beast',90,-22,.95],['o-beast',-160,22,1],['o-beast',172,-46,.95],['o-beast',-52,50,.9],...[[-45,12],[-22,42],[-28,-42],[-90,-28],[-125,28],[-165,-8],[60,-28],[88,4],[105,-38],[145,32],[165,2],[150,-52],[-8,62],[-150,46],[12,-48],[40,-52],[-100,-52]].map(c=>['o-wave',...c,.8])];
+function vis(){ // 其他功能可能把現代圖層打開，這裡再關掉
+  if(!st)return;BASE.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility','none'));
+}
+function paint(){
+  const L=LOOK[st.g],dk=isDark(),m=(h,k=.45)=>dk?mixHex(h,'#0b0f12',k):h,own=DEEP[st.id]||EARTH[st.id]||[];
+  map.setPaintProperty('bg','background-color',m(own[0]||L[0],st.g==='cos'?0:.45));
+  map.setPaintProperty('grid','line-color',L[4]);map.setPaintProperty('grid','line-opacity',st.g==='cos'?.18:st.g==='ear'?.12:.28);
+  const h=hist(st);
+  map.setPaintProperty('eraG','line-color',h?L[2]:'#0b2a36');map.setPaintProperty('eraG','line-opacity',h?.26:.3);
+  map.setPaintProperty('eraB','line-color',h?L[2]:st.id==='d700'?'#9fc3d0':L[2]);map.setPaintProperty('eraB','line-opacity',h?.75:.35);
+  map.setPaintProperty('eraS','fill-color',st.id==='d700'?'#dcebf0':'#6fb1b8');map.setPaintProperty('eraS','fill-opacity',st.id==='d66'?.25:.45);
+  map.setPaintProperty('eraRn','text-color',dk?'#e8c48c':'#6a3f16');map.setPaintProperty('eraRn','text-halo-color',dk?'#1b140b':'#f6e8c0');map.setPaintProperty('eraRl','line-color',dk?'#d9b078':'#5a3a1c');
+  map.setPaintProperty('eraTn','text-color',dk?'#ffd9b0':'#5a1f12');map.setPaintProperty('eraTn','text-halo-color',dk?'#1b140b':L[1]);
+  map.setPaintProperty('eraL','fill-color',dk?['interpolate',['linear'],.45,0,['get','c'],1,'#0b0f12']:['get','c']);
+  ['eraN','eraE'].forEach(n=>{map.setPaintProperty(n,'text-color',h?(dk?'#f3e6c4':L[3]):'#fff8e2');map.setPaintProperty(n,'text-halo-color',h?(dk?'#1b140b':L[1]):'#17323c')});
+  try{const k=x=>dk?mixHex(x,'#050806',.7):x;map.setSky({'sky-color':k(L[6][0]),'horizon-color':k(L[6][1]),'fog-color':k(L[6][1]),'sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.4,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]})}catch{}
+  document.body.classList.toggle('paper',h);document.body.dataset.eg=st.g;
+}
+function look(){if(!st)return false;layers();paint();vis();return true}
+let setId=0;
+// 點天空裡的標記：打開說明並捲到那一項
+function pickSky(i){if(!place)show({ll:[100,20],eraP:st.id});$('#drawer').hidden=false;const j=()=>{const b=$('#eraK')?.children[i];if(b){b.scrollIntoView({block:'center',behavior:'smooth'});b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),2600)}};setTimeout(j,120);setTimeout(j,1300)}
+async function set(id,quiet){
+  const s=byId(id),my=++setId;if(!s){off();return true}
+  st=s;$('#era').value=id;out();outline(null);layers();map.setMaxZoom(8);s.g==='cos'?Sky.show(s,pickSky):Sky.hide();fit();
+  setD('eraL',[]);setD('eraN',[]);setD('eraE',[]);setD('eraS',[]);feats=[];setTowns({});setRegs(null);look();bar();
+  const sc=s.g==='ear'?scene(s):{C:[],X:[],L:[]};setD('eraC',sc.C);setD('eraX',sc.X);
+  setD('eraO',hist(s)&&s.g!=='ind'&&s.g!=='mod'?DECO.map(([i,x,y,z])=>pt(x,y,{i,s:z})):[]);
+  let d,bad=0;try{d=await load(s)}catch{bad=1;if(my===setId)toast('<b><span class="ui">這個時代的地圖暫時載不到</span></b><span class="ui">資料仍可查詢。請確認 atlas-era.bin 已經上傳，或稍後再試。</span>');d={l:[],s:[],n:[]}}
+  if(my!==setId)return false;
+  const L=LOOK[s.g],own=DEEP[s.id]||EARTH[s.id],shade=(c,k)=>mixHex(c,k%3===0?'#ffffff':k%3===1?'#5a4a2a':c,.09);
+  feats=[...d.l,...sc.L].map((f,i)=>hist(s)?{i,n:f[0],sub:f[1],mp:f[3],c:f[0]?L[5][hash(f[1]||f[0])%L[5].length]:L[1]}:{i,pid:f[0],mp:f[1],c:s.id==='d700'?'#f4f8f8':shade(own[1],hash('p'+f[0]))}).filter(f=>f.mp.length);
+  feats.forEach((f,i)=>f.i=i);
+  setD('eraL',feats.map(f=>({type:'Feature',properties:{c:f.c},geometry:geomOf(f)})));
+  setD('eraS',(d.s||[]).map(f=>({type:'Feature',properties:{},geometry:{type:'MultiPolygon',coordinates:f[1]}})));
+  const lab=hist(s)?feats.filter(f=>f.n).map(f=>{const [a,q]=biggest(f.mp),c=inner(q);f.a=a;return pt(c[0],c[1],{t:zhOf(f.n).replace(/（.*）/,''),a,z:Math.max(10,Math.min(19,9+Math.sqrt(a)*.45))})}).filter(f=>f.properties.a>.6)
+    :(d.n||[]).map(([n,x,y])=>pt(x,y,{t:MY==='zh'?'今'+n:n,a:1,z:13})),cj=f=>/^[^\u0000-\u2fff]+$/.test(f.properties.t);
+  setTowns(s);setRegs(s);
+  setD('eraN',lab.filter(cj));setD('eraE',lab.filter(f=>!cj(f)));
+  for(const n of [STAGES.indexOf(s)-1,STAGES.indexOf(s)+1]){const x=STAGES[n];if(x&&x.key)part((x.g==='deep'?'d':'h')+x.key).catch(()=>{})}
+  if(!quiet&&!bad)toast(`<b>${esc(s.when)}・<span class="ui">${esc(s.n)}</span></b><span class="ui">${esc(s.note)}</span>`);
+  return true;
+}
+function off(){
+  if(!st)return;out();st=null;setId++;towns=[];setRegs(null);Sky.hide();fit();$('#era').value='';outline(null);map.setMaxZoom(22);
+  ['eraS','eraL','eraX','eraC','eraN','eraE','eraO','eraT','eraR','eraRp'].forEach(id=>setD(id,[]));feats=[];
+  BASE.forEach(id=>map.getLayer(id)&&id!=='sat'&&map.setLayoutProperty(id,'visibility','visible'));
+  map.setLayoutProperty('sat','visibility',$('#satb').classList.contains('on')?'visible':'none');
+  document.body.classList.remove('paper');delete document.body.dataset.eg;window.look();bar();
+}
+let home=null; // 記住選的是現在的哪裡，換時代時帶著走
+const cen=cc=>{const f=ne0?.find(f=>f.properties.ISO_A2_EH===cc);if(!f)return null;const g=f.geometry;return inner(biggest(g.type==='Polygon'?[g.coordinates]:g.coordinates)[1])};
+function setHome(p,ll,cc){home=ll||cc?{ll,cc}:null}
+function back(p){if(!p)return null;if(!p.eraP&&!p.lore)return p;const f=home?.ll&&modernAt(home.ll);return f?info(f,'c'):null}
+
+// ---- 時間軸 ----
+const tl=document.createElement('div');tl.id='tl';tl.className='box';
+tl.innerHTML='<button class="p" aria-label="更早的時代">◀</button><div class="m"><b></b><small></small><input type="range" min="0" step="1" aria-label="時間軸"></div><button class="n" aria-label="更晚的時代">▶</button><button class="x"><span class="ui">回到現代</span></button>';
+document.body.append(tl);const rg=tl.querySelector('input');rg.max=STAGES.length;
+function label(i){const s=STAGES[i];tl.querySelector('b').innerHTML=`<span class="ui">${s?esc(s.n):'現代'}</span>`;tl.querySelector('small').innerHTML=s?`<span class="ui">${esc(s.when)}</span>`:''}
+function bar(){tl.hidden=!st;document.body.classList.toggle('era-on',!!st);const i=st?STAGES.indexOf(st):STAGES.length;rg.value=i;label(i)}
+const to=async i=>{const s=STAGES[i];$('#era').value=s?s.id:'';$('#era').dispatchEvent(new Event('change'))};
+let rt=null;rg.oninput=()=>label(+rg.value);rg.onchange=()=>{clearTimeout(rt);rt=setTimeout(()=>to(+rg.value),60)};
+tl.querySelector('.p').onclick=()=>to(Math.max(0,+rg.value-1));tl.querySelector('.n').onclick=()=>to(Math.min(STAGES.length,+rg.value+1));tl.querySelector('.x').onclick=()=>to(STAGES.length);
+tl.hidden=true;
+async function change(){
+  const v=$('#era').value,was=st,p=place;
+  if(!was&&p){const c=pin.getLngLat();setHome(p,c?[c.lng,c.lat]:null,p.cc)}
+  if(!v){off();if(was)toast('<b><span class="ui">已回到現在的地球</span></b>');const b=back(p);if(b){if(home?.ll&&p.eraP){pin.setLngLat(home.ll).addTo(map);map.flyTo({center:home.ll,zoom:Math.min(map.getZoom(),3.4),duration:900})}show(b)}else if(p){place=null;seq++;$('#drawer').hidden=true;$('#name').textContent='現在的地球'}return}
+  const sky=x=>x==='cos'||x==='ear',ok=await set(v,!!p||sky(byId(v)?.g));if(!ok)return;if(!p){if(sky(st.g))show({ll:[100,20],eraP:v});return}
+  if(!p.eraP){show(p);return}
+  if(!home&&was&&sky(was.g)&&!sky(st.g)){place=null;seq++;current=null;$('#save').disabled=true;$('#thumb').hidden=true;$('#drawer').hidden=true;$('#name').textContent=st.n;$('#sum').textContent=st.note;$('#tags').innerHTML=`<span class="tag"><span class="ui">${esc(st.when)}</span></span>`;pin.remove();return}
+  if(st.g==='cos'||st.g==='ear'||!home){show({ll:p.ll,eraP:v});return}
+  if(st.g==='deep'){show(home.cc?{name:cname(home.cc),en:'',cc:home.cc}:{ll:p.ll,eraP:v});return}
+  if(home.ll){pin.setLngLat(home.ll).addTo(map);const c=map.getCenter();if(was?.g==='deep'||Math.abs(c.lng-home.ll[0])>60)map.flyTo({center:home.ll,zoom:3,duration:900});show({ll:home.ll,eraP:v,snap:1})}else show({ll:p.ll,eraP:v,snap:1});
+}
+
+// ---- 抽籤 ----
+let rnde=true;try{rnde=localStorage.getItem('atlas-dice-era')!=='0'}catch{}
+let rolling=false;
+function dice(){
+  if(rolling)return true;
+  let t=st;if(rnde){const k=Math.random();t=k<.28?null:pick(STAGES.filter(s=>k<.78?hist(s):!hist(s)))}
+  if(!t){if(st)off();return false}
+  rolling=true;stop();want=null;{const a=Object.keys(T).filter(k=>cat(k,t));if(a.length)theme=pick(a)}
+  (async()=>{try{
+    if(st!==t){$('#name').textContent='抽籤中';$('#sum').innerHTML=`<span class="ui">正在前往</span> ${esc(t.when)}`;await set(t.id,true)}
+    legend();quick=true;
+    if(!feats.length||t.g==='cos'||t.g==='ear'){const ll=[t.g==='cos'?100:Math.random()*300-150,t.g==='cos'?20:Math.random()*80-40];pin.setLngLat(ll).addTo(map);map.flyTo({center:ll,zoom:innerWidth<560?.9:2,duration:1200});show({ll,eraP:t.id});return}
+    const tn=towns.filter(x=>x.old);if(hist(t)&&tn.length&&Math.random()<.55){goTown(pick(tn),1300);return}
+    if(hist(t)){await regP;if(regs.length&&Math.random()<.5){goReg(pick(regs),null,1300);return}}
+    const good=feats.filter(f=>hist(t)?f.n&&(polOf(f.n)||f.a>8):biggest(f.mp)[0]>12),f=pick(good.length?good:feats),q=biggest(f.mp)[1];
+    go(f,randPoint({type:'Polygon',coordinates:q})||inner(q),1400);
+  }finally{rolling=false}})();
+  return true;
+}
+
+// ---- 內容 ----
+const SINCE={服飾:-2e5,建築:-9000,節慶:-3500,哲學:-600,由來:-2e5,象徵:-2e5,傳說:-2e5,神秘學:-2e5,禁忌:-2e5,書籍作者:-2100,藝文工作者:-600,畫家:-400,電影場景構圖:1895,迷因:1990};
+function cat(k,s=st){ // 這個時代查得到的類別
+  if(!s||!DEF[k])return!s||hist(s);
+  if(s.g==='cos'||s.g==='ear')return k==='由來'||k==='傳說';if(s.g==='deep')return k==='由來';
+  return yr(s.key)>=(SINCE[k]??-2e5);
+}
+function fit(){const ok=k=>T[k]&&cat(k);if(want&&ok(want)){theme=want;want=null}else if(!ok(theme)){want=want||theme;theme=st&&!hist(st)&&T['由來']?'由來':Object.keys(T).find(k=>cat(k))||'由來'}legend()}
+const RI={貴族:['氏族長老','村落首領','城邦王族','世家貴族','領主','宮廷貴族','工業新貴','名流'],平民:['採集者','農人','磚工','佃農','村民','行會學徒','工廠工人','上班族'],祭司:['守火的長者','祭儀主持者','神廟祭司','傳達神諭的人','修士或僧侶','教士','傳教士','牧師或廟祝'],戰士:['獵人','守村的獵手','戰車兵','步兵','騎士或武士','火槍手','步槍兵','軍人'],商人:['交換石材的人','換陶器的人','商隊主人','絲路商人','市集商人','遠洋貿易商','工廠主','推銷員'],巫者:['巫者','懂藥草的婦人','占卜師','占星師','草藥師','煉金術士','靈媒','算命師']};
+const REN={貴族:'nobility aristocracy',平民:'commoners peasants daily life',祭司:'priest clergy',戰士:'warrior soldier armour',商人:'merchant trade',巫者:'shaman witch divination'};
+const RZH={貴族:'貴族',平民:'平民 生活',祭司:'祭司 宗教',戰士:'戰士 軍隊',商人:'商人 貿易',巫者:'巫 占卜'};
+const GOBJ={pre:['磨尖的骨針','一袋赭石粉','取火的木棒','獸牙項鍊','燧石刀','刻了缺口的鹿角'],neo:['裝種子的陶罐','紡輪與麻線','磨光的石斧','泥塑小人像','貝殼手環','牧羊的長杖'],anc:['刻著名字的滾筒印章','青銅匕首','一塊泥板或竹簡','青金石墜子','裝香膏的小瓶','陪葬用的小陶俑'],cla:['蠟板與尖筆','卷起的莎草紙或竹簡','磨損的銅幣','青銅鏡','油燈','旅人的披風別針'],med:['朝聖者徽章或護身符','手抄的小書','皮製錢袋','手繪的路線圖','鎖子甲手套','裝藥草的小盒'],ren:['單筒望遠鏡','彈丸與火藥瓶','一枚銀幣','印刷的傳單','沙漏','裝香料的小袋'],ind:['懷錶','電報紙條','工廠的工牌','煤油燈','一張銀版照片','火車票根'],mod:['收音機零件','配給券','黑白照片','錄音帶或唱片','打字機寫的信','一張舊車票']};
+const GHOOK={pre:['冬天來得比往年早，獵物沒有出現。','洞穴深處的手印比族人的手大了一倍。','對岸出現了另一種人的火光。'],neo:['第一批種下的麥子被人連夜收走。','外地人帶來一頭不怕人的狼。','村裡第一次有人想蓋一道牆。'],anc:['神廟的泥板上，少記了一車穀物。','新王即位，舊神像被連夜搬走。','青銅突然買不到了，商隊沒有回來。'],cla:['神諭給了兩個人同樣的答案。','邊境送來一封沒有署名的信。','一個奴隸知道主人不該知道的事。'],med:['聖物被發現是假的，卻真的治好了人。','城門關上之後，還有人在外面敲門。','抄寫員發現兩本書的內容不一樣。'],ren:['船回來了，船員卻少了一半，也沒人肯說。','地圖上多了一座沒人去過的島。','印刷的傳單上印著角色的臉。'],ind:['電報只有三個字，寄件人已經去世。','工廠的鐘每天慢一分鐘。','照片裡多了一個站在後面的人。'],mod:['收音機在停電時響了。','檔案裡有一張角色從沒拍過的照片。','搬家時找到一封寄給未來的信。']};
+const row=(k,v)=>`<div class="cr"><span class="ck"><span class="ui">${k}</span></span><span class="cv"><span class="ui">${esc(v)}</span></span></div>`;
+const wrapChr=(sub,h)=>chrHTML=`<div class="chr"><p class="chh"><b><span class="ui">角色靈感</span></b><span class="ui">（${sub}；選取文字可用螢光筆標註）</span> <button id="reroll" class="ico rr"><span class="ui">再抽一個</span></button>${CHRT}</p>${h}</div>`;
+const palRow=()=>{const p=rnd(CH_PAL);return`<div class="cr"><span class="ck"><span class="ui">配色</span></span><span class="cv pal">${p.map(c=>`<i style="background:${c}"></i><code>${c}</code>`).join('')}</span></div>`};
+function sheet(P,role){
+  const s=st;
+  if(hist(s)){const gi=HG.indexOf(s.g),job=role?RI[role][gi]:rnd(P.pol?.jobs||Object.values(RI).map(a=>a[gi]));
+    return wrapChr('依時代產生的創作建議，非史實',row('出身',`${P.name}・${s.when}`)+row('身分',`${job}，${rnd(CH_AGE)}`)+(P.pol?row('穿著參考',P.pol.wear)+row('住處參考',P.pol.build):'')+row('外型',`${rnd(CH_BODY)}，${rnd(CH_MARK)}`)+row('性格',`${rnd(CH_T1)}，${rnd(CH_T2)}`)+row('隨身',rnd(GOBJ[s.g]))+row('牽絆',rnd(CH_BOND))+row('目的',rnd(CH_WANT))+row('祕密',rnd(CH_SEC))+palRow()+row('信仰與傳說',P.pol?P.pol.faith:'這一帶的信仰沒有留下清楚記載。')+row('故事起點',rnd(GHOOK[s.g]))+row('時代背景',s.note))}
+  const e=rnd(s.list),R={貴族:'高傲的領袖',平民:'努力過日子的小人物',祭司:'守護秘密的長者',戰士:'衝在最前面的鬥士',商人:'到處交換情報的旅人',巫者:'看得見未來的占卜者'}[role]||rnd(['孤獨的守望者','好奇的旅人','脾氣火爆的王者','溫柔的照顧者','最後的倖存者','古老的說書人']);
+  const w=s.g==='cos'?['會隨心情改變亮度的身體','拖著長長星塵的斗篷','聲音要很久以後才傳到別人耳裡','身體裡裝著一片夜空']:s.g==='ear'?['皮膚像冷卻的熔岩，裂縫透出紅光','呼吸時冒出蒸氣','每一步都會留下新的石頭','身上長著一層層紋路']:['把牠的外殼或鱗片變成鎧甲','把牠的花紋變成衣服圖樣','保留牠的眼睛與走路方式','把牠的角、帆或鰭變成頭飾'];
+  return wrapChr('把當時的事物擬人化，創作用',row('原型',`${e.zh}：${e.d}`)+row('擬人方向',R)+row('外型設計',rnd(w))+row('性格',`${rnd(CH_T1)}，${rnd(CH_T2)}`)+row('害怕的事',rnd(s.g==='deep'?['海水變暖','天空的顏色改變','同伴一年比一年少','火山灰遮住太陽','新來的掠食者']:['被遺忘','永遠的黑暗','碰撞的那一天','慢慢冷卻','獨自燃燒到最後']))+row('目的',rnd(CH_WANT))+palRow()+row('世界',s.note));
+}
+const card=(e,x)=>`<div class="lo big">${x?.thumbnail?`<img loading="lazy" decoding="async" src="${esc(x.thumbnail.source)}" alt="">`:''}<p><a target="_blank" rel="noopener" href="${esc(x?.url||wfind('en',e.t))}"><b class="ui">${esc(e.zh)}</b></a> <small>${esc(e.t.replace(/ \(.*/,''))}</small></p><p><span class="ui">${esc(e.d)}</span></p><p class="shot"><a target="_blank" rel="noopener" href="${esc(gq(e.t.replace(/ \(.*/,'')+(st?.g==='deep'?' reconstruction':'')))}"><span class="ui">看更多圖片</span></a></p></div>`;
+async function pages(ts){ // 一次查好多個英文條目，附上圖片與本國語言連結
+  const d=await inTime(getJSON(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&titles=${encodeURIComponent(ts.join('|'))}&prop=pageimages|langlinks|info&inprop=url&lllang=${MY}&lllimit=max&pilimit=max&piprop=thumbnail&pithumbsize=480`),7000);
+  const m={},by={};[...(d.query?.normalized||[]),...(d.query?.redirects||[])].forEach(r=>m[r.from]=r.to);Object.values(d.query?.pages||{}).forEach(x=>by[x.title]=x);
+  const o={};ts.forEach(t=>{let k=t;for(let i=0;i<3&&m[k];i++)k=m[k];const x=by[k];if(x&&x.missing==null){const z=x.langlinks?.[0]?.['*'];o[t]={...x,z,url:z?`https://${MY}.wikipedia.org/wiki/${encodeURIComponent(z.replace(/ /g,'_'))}`:x.fullurl}}});return o;
+}
+const GEO={CN:'China',JP:'Japan',KR:'Korea',KP:'Korea',IN:'India',PK:'Pakistan',NP:'Nepal',TH:'Thailand',VN:'Vietnam',KH:'Cambodia',ID:'Indonesia',MM:'Myanmar',LK:'Sri Lanka',IR:'Iran',IQ:'Iraq',SY:'Syria',TR:'Turkey',EG:'Egypt',GR:'Greece',CY:'Cyprus',IT:'Italy',FR:'France',DE:'Germany',GB:'United Kingdom',ES:'Spain',RU:'Russia',MX:'Mexico',GT:'Guatemala',PE:'Peru',CO:'Colombia',NG:'Nigeria',ML:'Mali',US:'United States',SA:'Saudi Arabia',UZ:'Uzbekistan',AF:'Afghanistan',NL:'Netherlands',BE:'Belgium',AT:'Austria',CD:'Democratic Republic of the Congo'};
+async function museum(cc,q,s){ // 大都會博物館：依年代與地區找文物
+  const y=yr(s.key),w=y<-4000?3000:y<-900?300:y<1400?100:30,g=GEO[cc];if(!g||y< -9000)return[];
+  const B='https://collectionapi.metmuseum.org/public/collection/v1/',ask=t=>inTime(getJSON(`${B}search?hasImages=true&geoLocation=${encodeURIComponent(g)}&dateBegin=${y-w}&dateEnd=${y+w}&q=${encodeURIComponent(t)}`),7000).then(d=>d.objectIDs||[]).catch(()=>[]);
+  let ids=await ask(q);if(ids.length<3)ids=[...new Set([...ids,...await ask('*')])];
+  const a=await Promise.all(ids.slice(0,9).map(i=>inTime(getJSON(B+'objects/'+i),7000).catch(()=>null)));
+  return a.filter(o=>o?.primaryImageSmall&&o.objectEndDate>=y-w*1.5&&o.objectBeginDate<=y+w*1.5).slice(0,6);
+}
+const MQ={服飾:'textile',建築:'architecture',象徵:'ornament',傳說:'deity',神秘學:'amulet',畫家:'painting',節慶:'ritual',哲學:'portrait',書籍作者:'manuscript'};
+const CREA={cos:['傳說'],ear:['傳說']};
+const MYTHS=[['盤古開天','Pangu','混沌如雞蛋，盤古劈開天地。'],['巴比倫創世史詩','Enūma Eliš','馬爾杜克以海洋女神的身體造天地。'],['金倫加鴻溝','Ginnungagap','北歐神話中冰與火之間的虛空。'],['歐律諾墨與卡俄斯','Chaos (cosmogony)','希臘神話從混沌開始。'],['天父與地母','Rangi and Papa','毛利神話中被孩子推開的父母。'],['梵天之卵','Hiranyagarbha','印度神話裡孕育宇宙的金卵。']];
+async function showEra(p){
+  const s=st,id=++seq,role=$('#role').value,where0=p;favOpen=null;hlHide();
+  let ll=p.eraP?p.ll:(()=>{const c=pin.getLngLat();return c?[c.lng,c.lat]:null})();
+  let f=null,lost='';
+  if(s.g==='deep'&&!p.eraP&&p.cc){ // 由現在的國家找它當時的位置
+    const pids=Object.entries(data?.p||{}).filter(([k,v])=>v.includes(p.cc)).sort((a,b)=>a[1].indexOf(p.cc)-b[1].indexOf(p.cc)).map(x=>+x[0]);
+    f=feats.filter(f=>pids.includes(f.pid)).sort((a,b)=>(data.p[a.pid].indexOf(p.cc)-data.p[b.pid].indexOf(p.cc))||biggest(b.mp)[0]-biggest(a.mp)[0])[0]||null;
+    if(f){ll=inner(biggest(f.mp)[1]);pin.setLngLat(ll).addTo(map);outline(geomOf(f));map.flyTo({center:ll,zoom:2.4,duration:1200})}else lost=`${p.name}的陸塊在這個時候還沒形成，或位置還不清楚。`;
+  }else if(ll)f=feats.find(f=>inMP(ll[0],ll[1],f.mp))||null;
+  const tw=hist(s)?(p.town!=null?towns.find(t=>t.id===p.town):!p.eraP||p.snap?ll&&nearTown(ll):null)||null:null;
+  if(hist(s))await regP;if(id!==seq||st!==s)return;
+  if(tw&&p.town==null){ll=[tw.x,tw.y];pin.setLngLat(ll).addTo(map)}
+  const rg=hist(s)&&regs.length?(p.reg!=null&&!tw?regs[p.reg]:tw||!p.eraP||p.snap?ll&&regAt(ll):null)||null:null,sp=tw||rg;
+  if(rg&&!f?.n&&s.g!=='deep'){const c=inner(biggest(rg.mp)[1]);f=feats.find(f=>f.n&&inMP(c[0],c[1],f.mp))||feats.find(f=>f.n&&f.mp.some(q=>q[0].some(v=>inMP(v[0],v[1],rg.mp))))||f}
+  const m=s.g!=='deep'&&ll?modernAt(ll):null,cc=s.g==='deep'?(p.cc||data?.p?.[f?.pid]?.[0]):m?.ISO_A2_EH,anc=ancOf(ll),pol=hist(s)?(anc&&(!f?.n||cc==='TW'||!polOf(f.n))?anc:f?.n?polOf(f.n):anc)||null:null;
+  const land=hist(s)?(pol?pol.zh:f?.n?zhOf(f.n):m?SN(info(m,'c').name)+'一帶':s.n):s.g==='deep'&&f?title(f):s.n,name=sp?sp.name:land;
+  const now=s.g==='deep'?(data?.p?.[f?.pid]||[]).map(cname).filter(Boolean).join('、'):m?SN(info(m,'c').name):'';
+  if(s.g==='deep'){if(cc)setHome(p,p.cc&&home?.cc===cc&&home.ll||cen(cc),cc)}else if(hist(s)&&ll)setHome(p,ll,cc);
+  const en=pol?.en||f?.n||'',P={name:sp&&land!==name?land+'・'+name:name,en,pol};
+  place=st?{...where0,ll,name,eraP:s.id,town:tw?.id,reg:tw?undefined:rg?.i,snap:0}:where0;current=null;$('#save').disabled=true;pin.getElement().innerHTML=icon(color(theme));legend();
+  $('#thumb').hidden=true;$('#name').textContent=name;$('#sum').textContent=(sp?.d?sp.d:pol?({服飾:pol.wear,建築:pol.build}[theme]||pol.faith):lost||s.note).slice(0,90);
+  $('#tags').innerHTML=[theme,sp&&land!==name?land:'',tw&&rg?rg.name:'',s.n,s.when,role].filter(Boolean).map(t=>`<span class="tag"><span class="ui">${esc(t)}</span></span>`).join('');
+  if(!sp&&f?.n&&MY==='zh'&&!pol&&name===f.n&&!CJKR.test(name))tr(name,MYT,'en').then(t=>{if(id===seq&&t){$('#name').textContent=t;const h=$('#eraT');if(h)h.textContent=t}}).catch(()=>{});
+  const chr=sheet(P,role);
+  const h=[`<h2><span id="eraT">${esc(name)}</span>・<span class="ui">${esc(theme)}</span></h2><div class="ewhen"><b class="ui">${esc(s.when)}</b> <span class="ui">${esc(s.n)}</span>${sp&&land!==name?`<br><span class="ui">所在的國家或地區</span>：${esc(land)}`:''}${tw&&rg?`<br><span class="ui">所在的地方</span>：${esc(rg.name)}（<span class="ui">${esc(rg.unit)}</span>）`:rg?`<br><span class="ui">地方單位</span>：<span class="ui">${esc(rg.unit)}</span>`:''}${tw?.p>=1000?`<br><span class="ui">估計人口</span>：${MY==='zh'?(tw.p>=1e4?`約 ${+(tw.p/1e4).toFixed(tw.p<1e5?1:0)} 萬人`:`約 ${Math.round(tw.p/100)*100} 人`):'~'+(Math.round(tw.p/100)*100).toLocaleString()}`:''}${now?`<br><span class="ui">現在的位置</span>：${esc(now)}${tw&&tw.now&&tw.now!==now&&MY==='zh'?' '+esc(tw.now):''}`:''}</div>${lost?`<p><span class="ui">${esc(lost)}</span></p>`:''}${sp?`<p class="twd"><span class="ui">${esc(sp.d||'這座城當時已經存在，但當時的名稱還沒有整理，這裡用現在的名字。')}</span></p>${tw&&rg?`<p><b>${esc(rg.name)}</b>：<span class="ui">${esc(rg.d)}</span></p>`:''}`:''}<p><span class="ui">${esc(s.note)}</span></p>`];
+  const links=[];const [kz,ke,tipO]=theme==='電影場景構圖'?['電影','film cinema history','']:[T[theme][0].replace(/傳統|文化|網路/g,''),T[theme][1],''];
+  if(hist(s)){
+    if(pol){const R=[['服飾',pol.wear],['建築',pol.build],['信仰與傳說',pol.faith],['當時的人',pol.jobs.join('、')]],k={服飾:0,建築:1,傳說:2,神秘學:2,節慶:2,哲學:2,象徵:2,禁忌:2}[theme];if(k)R.unshift(...R.splice(k,1));
+      h.push(`<h3>${sp&&land!==name?`${esc(land)}<span class="ui">的生活</span>`:'<span class="ui">這個時代的這裡</span>'}</h3><div class="etab">${R.map(r=>row(...r)).join('')}</div>`);links.push({title:`${land}（${s.when}）`,url:wfind('en',pol.en),text:R.map(r=>r.join('：')).join(' ')})}
+    else h.push(`<p class="shot"><span class="ui">${f?.n?'這個國家沒有內建整理，以下是即時查到的資料。':'這一帶當時沒有留下國名，或資料庫沒有標示。以下用現在的地名去查。'}</span></p>`);
+    if(tipO)h.push(`<p class="shot"><span class="ui">${tipO}</span></p>`);
+    if(sp)h.push(`<h3>${esc(name)}<span class="ui">的資料</span></h3><div id="eraC"><p class="shot"><span class="ui">查詢中</span></p></div>`);
+    const rl=regs.filter(t=>t!==rg&&(f?inMP(...inner(biggest(t.mp)[1]),f.mp):ll&&(()=>{const c=inner(biggest(t.mp)[1]);return Math.hypot(c[0]-ll[0],c[1]-ll[1])<12})()));
+    if(rl.length)h.push(`<h3>${esc(land)}<span class="ui">${rg?'的其他地區':'的各地區'}</span></h3><p class="chips tw" id="rgl">${rl.map(t=>`<button data-r="${t.i}" title="${esc(t.d)}">${esc(t.name)}</button>`).join('')}</p>`);
+    if(sp&&f)h.push(`<p class="chips tw"><button id="whole"><span class="ui">看整個</span>${esc(land)}</button></p>`);
+    const list=towns.filter(t=>t!==tw&&(rg&&!tw?inMP(t.x,t.y,rg.mp):f?inMP(t.x,t.y,f.mp):ll&&Math.hypot(t.x-ll[0],t.y-ll[1])<9)).slice(0,14);
+    if(list.length)h.push(`<h3><span class="ui">${tw?'同時代的其他城鎮':'這時候的城鎮'}</span></h3><p class="chips tw" id="twl">${list.map(t=>`<button data-t="${t.id}" title="${esc(t.d)}">${esc(t.name)}</button>`).join('')}</p>`);
+    h.push(`<div id="chrbox">${chr}</div>`,role?`<h3>${esc(name)}<span class="ui">的${role}</span></h3><div id="eraR"><p class="shot"><span class="ui">查詢中</span></p></div>`:'',`<h3><span class="ui">${esc(theme)}</span></h3><div id="eraA">${bookLoader()}</div>`,`<h3><span class="ui">那個時代留下的文物</span></h3><div class="grid" id="eraM"><span class="ui">查詢中</span></div>`,`<h3><span class="ui">圖片</span></h3><div class="grid" id="pics"><span class="ui">查詢中</span></div>`);
+  }else{
+    const human=['服飾','建築','節慶','禁忌','迷因','哲學','書籍作者','藝文工作者','畫家','電影場景構圖'].includes(theme);
+    h.push(`<p class="shot"><span class="ui">${s.g==='deep'?'陸地用的是現在海岸線的形狀，依板塊模型移回當時的位置。當時真正的海岸線並不一樣，越早的時代越不確定。':'這個畫面是示意圖，不是實際樣貌。'}${human?`那時還沒有人類，所以沒有${esc(theme)}；下面的生物與景象可以拿來當設計素材。`:''}</span></p>`);
+    h.push(`<h3><span class="ui">${s.g==='deep'?'當時的生物與景象':'這時發生的事'}</span></h3><div id="eraK" class="film">${s.list.map(e=>card(e)).join('')}</div>`,`<div id="chrbox">${chr}</div>`);
+    if(!hist(s)&&s.g!=='deep')h.push(`<h3><span class="ui">各地的創世神話</span></h3><div class="film">${MYTHS.map(([zh,t,d])=>card({zh,t,d})).join('')}</div>`);
+    s.list.forEach(e=>links.push({title:e.zh,url:wfind('en',e.t),text:e.d}));
+  }
+  const q=encodeURIComponent,ge=hist(s)?`${sp?sp.en:en||m?.NAME||''} ${hist(s)?s.when.includes('西元前')?-yr(s.key)+' BC':yr(s.key)+' AD':''}`:`${s.list[0].t}`;
+  h.push(`<h3><span class="ui">延伸查找</span></h3><p class="chips"><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${q(ge+' '+(hist(s)?ke:'paleoart'))}"><span class="ui">Google 圖片</span></a><a target="_blank" rel="noopener" href="https://scholar.google.com/scholar?q=${q(ge+' '+(hist(s)?ke:''))}"><span class="ui">學術論文</span></a>${MY==='zh'?`<a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q(`${name} ${s.when} ${theme} ${role}`)}"><span class="ui">中文資料</span></a>`:''}</p>`);
+  h.push(`<p class="shot"><span class="ui">${hist(s)?'疆域來自開放的歷史地圖資料，是大約的範圍；朝代裡各地區的虛線界線是依主要城市或現代省界推估的示意，不是精確的行政界線。部分年份與名稱有爭議或誤差，也不代表任何政治立場。城鎮年份與人口來自 Chandler、Modelski 與 Reba 等人整理的歷代城市資料，是估計值。':'大陸位置來自 Merdith 等人 2021 年的板塊模型。'}</span></p>`);
+  $('#body').innerHTML=h.join('');$('#body').classList.add('fadein');setTimeout(()=>$('#body')?.classList.remove('fadein'),600);
+  const reroll=()=>{const b=$('#chrbox');if(!b||st!==s)return;b.innerHTML=sheet(P,role);if(current){current.chr=chrHTML;current.marks=(current.marks||[]).filter(m=>m.s!=='chr');if(favs.includes(current))store()}$('#reroll').onclick=reroll};
+  $('#rgl')?.addEventListener('click',e=>{const b=e.target.closest('button'),t=b&&regs[+b.dataset.r];if(t)goReg(t)});if($('#whole'))$('#whole').onclick=()=>go(f,ll);
+  $('#twl')?.addEventListener('click',e=>{const b=e.target.closest('button'),t=b&&towns.find(t=>t.id===+b.dataset.t);if(t)goTown(t)});
+  $('#chrbox').reroll=reroll;$('#reroll').onclick=reroll;chrShut(document.body.classList.contains('chr-shut'));
+  current={key:`${name}|${theme}|${s.id}|${role}`,where:`${name}（${s.when}）`,theme,era:s.n,role,lng:ll?.[0],lat:ll?.[1],sum:$('#sum').textContent,note:'',chr,imgs:[],links};mark();
+  const cur=current,alive=()=>id===seq,keep=()=>{if(favs.includes(cur))store()};
+  const addImgs=a=>{cur.imgs.push(...a.slice(0,8));const x=a[0];if(x&&$('#thumb').hidden){$('#thumb').src=x.thumburl;$('#thumb').hidden=false}keep()};
+  const pic=i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="${esc(i.thumburl)}" alt="${esc(i.title)}" title="${esc(i.title)}"></a>`;
+  if(!hist(s)){
+    try{const o=await pages(s.list.map(e=>e.t));if(!alive())return;$('#eraK').innerHTML=s.list.map(e=>card(e,o[e.t])).join('');
+      s.list.forEach((e,i)=>{if(o[e.t])cur.links[i].url=o[e.t].url});addImgs(s.list.filter(e=>o[e.t]?.thumbnail).map(e=>({thumburl:o[e.t].thumbnail.source,descriptionurl:o[e.t].url,title:e.zh})))}catch{}
+    return;
+  }
+  // 即時查找：主題、身分、文物、圖片同時進行
+  const base=en||m?.NAME||'',zn=pol?pol.zh.replace(/（.*）/,''):f?.n&&CJKR.test(name)?name:'';
+  const uniq=a=>[...new Map(a.map(x=>[x.fullurl,x])).values()],good=x=>x.extract&&!/^(list|index|outline) of/i.test(x.title);
+  const ask=async(z,e,n)=>{const A=await Promise.all([MY==='zh'&&zn?wiki('zh',`"${zn}" ${z}`,5).catch(()=>null):[],base?wiki('en',`"${base.replace(/ \(.*/,'')}" ${e}`,5).catch(()=>null):[]]);
+    if(A.every(a=>a===null))throw Error('net');const w=(base.split(' ')[0]||'').toLowerCase();
+    return uniq([...(A[0]||[]).filter(x=>(x.title+x.extract).includes(zn)),...(A[1]||[]).filter(x=>(x.title+' '+(x.extract||'')).toLowerCase().includes(w))].filter(good)).slice(0,n)};
+  const fill=async(sel,pr,none)=>{let a=null;try{a=await inTime(pr,9000)}catch{}const b=$(sel);if(!alive()||!b)return;
+    if(!a){b.innerHTML='<p><span class="ui">資料暫時連不上，請稍後再點一次。</span></p>';return}
+    a.forEach(txEarly);b.innerHTML=(a.some(foreign)?txBar():'')+a.map(artHTML).join('')||`<p><span class="ui">${none}</span></p>`;txFill(b);
+    cur.links.push(...a.map(x=>({title:x.title,url:x.fullurl,text:(x.extract||'').slice(0,420)})));keep()};
+  // 城鎮自己的條目，主題也先找這座城，不夠再用國家補
+  const GENERIC=/^(new|old|san|los|rio|st|saint|fort|great|early|medieval|roman|ancient|classical|northern|western|ottoman|kingdom|republic|emirate|principality|baroque|renaissance|colonial|soviet|imperial|city|round|temple|the|of|de|la|el|al|unified|greco)$/i,tk=sp?(sp.en.split(/[\s-]+/).find(x=>x.length>2&&!GENERIC.test(x))||sp.key):'';
+  const askT=async(z,e,n)=>{const zt=sp.zh.replace(/（.*）/,'').replace(/^.*與首都$/,'君士坦丁堡').split('與')[0],A=await Promise.all([MY==='zh'?wiki('zh',`"${zt}" ${z}`,5).catch(()=>null):[],wiki('en',`${sp.en} ${e}`,5).catch(()=>null)]);if(A.every(a=>a===null))throw Error('net');
+    return uniq([...(A[0]||[]).filter(x=>(x.title+x.extract).includes(zt)),...(A[1]||[]).filter(x=>(x.title+' '+(x.extract||'')).toLowerCase().includes(tk.toLowerCase()))].filter(good)).slice(0,n)};
+  if(sp)fill('#eraC',askT(rg&&!tw?'文化':'歷史',rg&&!tw?'culture':'history',3),'沒有找到這裡的條目，可以用下面的連結再找。');
+  fill('#eraA',sp?askT(kz,ke,4).catch(()=>[]).then(async a=>a.length>2?a:uniq([...a,...await ask(kz,ke,4)]).slice(0,4)):ask(kz,ke,4),'沒有找到直接相關的條目，可以用下面的連結再找。');
+  if(role)fill('#eraR',ask(RZH[role],REN[role],3),'沒有找到這個身分的條目。');
+  if(pol)pages([pol.en]).then(o=>{const x=o[pol.en];if(alive()&&x){cur.links[0].url=x.url;keep()}}).catch(()=>{});
+  museum(cc,role==='戰士'?'armor':role==='祭司'?'priest':MQ[theme]||'*',s).then(a=>{const b=$('#eraM');if(!alive()||!b)return;
+    b.innerHTML=a.map(o=>`<a href="${esc(o.objectURL)}" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="${esc(o.primaryImageSmall)}" alt="${esc(o.title)}" title="${esc(o.title+' '+o.objectDate)}"><small>${esc(o.objectDate)}</small></a>`).join('')||'<span class="ui">大都會博物館沒有這個地區與年代的公開文物。</span>';
+    addImgs(a.map(o=>({thumburl:o.primaryImageSmall,descriptionurl:o.objectURL,title:`${o.title} ${o.objectDate}`})))}).catch(()=>{const b=$('#eraM');if(alive()&&b)b.innerHTML='<span class="ui">博物館資料暫時連不上。</span>'});
+  inTime(photos(sp?sp.en:base,ke),7000).catch(()=>[]).then(a=>{const b=$('#pics');if(!alive()||!b)return;b.innerHTML=a.slice(0,8).map(pic).join('')||'<span class="ui">沒有找到圖片。</span>';addImgs(a.map(i=>({thumburl:i.thumburl,descriptionurl:i.descriptionurl,title:i.title})))});
+}
+// ---- 選單 ----
+function menu(){
+  const e=$('#era'),v=e.value,g={};STAGES.forEach(s=>(g[s.g]=g[s.g]||[]).push(s));
+  e.innerHTML='<option value="">現代</option>'+Object.entries(g).map(([k,a])=>`<optgroup label="${GN[k]}">${a.map(s=>`<option value="${s.id}">${esc(s.n)}（${esc(s.when)}）</option>`).join('')}</optgroup>`).join('');e.value=v;
+  const b=document.createElement('button');b.id='dera';b.innerHTML='<span class="ui">抽籤也換時代</span>';b.classList.toggle('on',rnde);b.onclick=()=>{rnde=!rnde;b.classList.toggle('on',rnde);try{localStorage.setItem('atlas-dice-era',rnde?'1':'0')}catch{}};
+  $('#m-role .slot').append(b);
+  const c=document.createElement('button');c.id='rega';c.innerHTML='<span class="ui">顯示朝代裡的各地區</span>';c.classList.toggle('on',regOn);c.onclick=()=>{regOn=!regOn;c.classList.toggle('on',regOn);if(st)drawRegs();try{localStorage.setItem('atlas-reg',regOn?'1':'0')}catch{}};
+  $('#m-role .slot').append(c);
+}
+menu();
+// 閒下來時先把古代地圖讀好，切換就不用等
+const idle=()=>{if(document.getElementById('intro'))return setTimeout(idle,2500);if(!navigator.connection?.saveData)prefetch()};
+setTimeout(idle,5000);
+$('#mb-role').addEventListener('click',()=>part('c').catch(()=>{}));
+return{on,look,vis,set,change,dice,cat,find,goTown,get towns(){return towns},get regs(){return regs},goReg,get parts(){return Object.keys(mem)},show:showEra,get stage(){return st},get feats(){return feats}};
+})();
+window.EraGlobe=EraGlobe;
 </script>
 <script>
 // ===== 手機返回鍵／返回手勢：一次退出一層，不直接離開網頁 =====
