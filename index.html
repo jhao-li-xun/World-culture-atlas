@@ -692,18 +692,46 @@ const flyBounds=(b,m,d,ll)=>aim(b,m,d||2600,ll);
 const LOCAL=a=>a&&(a.city||a.town||a.village||a.municipality||a.hamlet||a.suburb||a.city_district||a.county);
 let dicing=false,nextDraw=null,lastRev=0,quick=false;
 // 每次抽籤都事先抽好下一個地點，並把那個地點的資料讀進來，按下去就能直接顯示
+// 依隨機順序試查類別，傳回第一個真的有資料的；全部沒有傳回 null；連不上網傳回 undefined
+async function drawTheme(keys,probe){
+  const k=keys.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);let bad=0,n=0;
+  for(let i=0;i<k.length;i+=3){
+    const w=k.slice(i,i+3).map(t=>[t,inTime(probe(t),6000).catch(()=>-1)]);
+    for(const [t,r] of w){const v=await r;n++;if(v===1)return t;if(v===-1)bad++}
+    if(bad===n&&n>=3)return; // 三類都連不上，不用再試
+  }
+  return bad===n?undefined:null;
+}
+const builtIn=(p,t)=>{const c=natOf(p,ne0)?.ISO_A2_EH||p.cc;return!!(t==='電影場景構圖'?FILM0[c]:t==='畫家'?ART0[c]:topicOf(t)?.data?.[c]?.length)};
+// 這個地方的這一類有沒有資料：1 有、0 沒有、-1 連不上
+async function hasData(p,t){
+  if(builtIn(p,t))return 1;
+  const q=natOf(p,ne0)?.WIKIDATAID,own=t==='電影場景構圖'?filmTop:t==='畫家'?artistFind:null;
+  const [a,b]=await Promise.allSettled([nearby(p,T[t][0],T[t][1],`${$('#era').value} ${$('#role').value}`.trim()),own&&q?own(q):[]]);
+  if(b.value?.length||a.value?.list.some(x=>onTopic(t,x)))return 1;
+  return a.value?.bad?-1:0;
+}
+// 來不及查或連不上網時的保險：先用這個國家有內建清單的類別，再來是歷史由來
+const sureTheme=p=>{const k=Object.keys(T),b=k.filter(t=>builtIn(p,t));return b.length?pick(b):T['由來']?'由來':pick(k)};
 function makeDraw(){
   const id=data.a?'a':'c';if(!data[id])return null;
-  const f=pick(data[id]),g=f.geometry,d={f,id,g,b:mainBounds(g),theme:pick(Object.keys(T)),lang:MYT,hit:null,p:null};
+  const d={id,theme:null,lang:MYT,hit:null,p:null,done:false},roll=()=>{d.f=pick(data[id]);d.g=d.f.geometry;d.b=mainBounds(d.g);d.hit=null;d.p=null};roll();
   d.ready=(async()=>{
-    for(let i=0;i<3&&!d.hit;i++){
-      const pt=randPoint(g);if(!pt)break;
-      const gap=lastRev+1100-Date.now();if(gap>0)await new Promise(r=>setTimeout(r,gap)); // 地名服務規定每秒最多查一次
-      lastRev=Date.now();
-      try{const r=await inTime(getJSON(`${OSM}reverse?${OPT()}&lat=${pt[1]}&lon=${pt[0]}&zoom=12`),3500);if(r&&!r.error&&LOCAL(r.address))d.hit=r}catch{}
+    for(let k=0;k<4;k++){
+      if(k)roll();const g=d.g;
+      for(let i=0;i<3&&!d.hit;i++){
+        const pt=randPoint(g);if(!pt)break;
+        const gap=lastRev+1100-Date.now();if(gap>0)await new Promise(r=>setTimeout(r,gap)); // 地名服務規定每秒最多查一次
+        lastRev=Date.now();
+        try{const r=await inTime(getJSON(`${OSM}reverse?${OPT()}&lat=${pt[1]}&lon=${pt[0]}&zoom=12`),3500);if(r&&!r.error&&LOCAL(r.address))d.hit=r}catch{}
+      }
+      d.p=d.hit?fromOSM(d.hit):info(d.f.properties,id);
+      const t=await drawTheme(Object.keys(T),t=>hasData(d.p,t));
+      if(t===null&&k<3)continue; // 這個地方每一類都沒有資料：換一個地方
+      d.theme=t||sureTheme(d.p);break;
     }
-    d.p=d.hit?fromOSM(d.hit):info(f.properties,id);warm(d.p,d.theme);
-  })().catch(()=>{});
+    warm(d.p,d.theme);
+  })().catch(()=>{}).finally(()=>{d.done=true});
   return d;
 }
 // 先把內容讀進快取，內容頁用同樣的查詢就不必再等
@@ -723,15 +751,17 @@ setTimeout(function go(){if(ne0&&!nextDraw)readyDraw();if(!nextDraw&&!navigator.
 $('#dice').onclick=async()=>{
   if(window.EraGlobe?.dice())return;
   if(dicing)return;
-  let d=nextDraw;nextDraw=draw2;draw2=null;if(!d||d.lang!==MYT||!T[d.theme])d=makeDraw();if(!d)return;
-  dicing=true;stop();theme=d.theme;
+  let d=nextDraw;nextDraw=draw2;draw2=null;if(!d||d.lang!==MYT||d.done&&!T[d.theme])d=makeDraw();if(!d)return;
+  dicing=true;stop();
   try{
-    pushView();outline(d.g);
-    if(!d.p){ // 還沒準備好才需要等，最多等一秒多
-      if(d.b)flyBounds(d.b,5.5,900);
-      $('#name').textContent='抽籤中';$('#sum').textContent='正在找一個城鎮';
-      await inTime(d.ready,1200).catch(()=>{});
+    pushView();
+    if(!d.done){ // 還沒準備好才需要等
+      outline(d.g);if(d.b)flyBounds(d.b,5.5,900);
+      $('#thumb').hidden=true;$('#tags').innerHTML='';$('#name').textContent='抽籤中';$('#sum').textContent='正在找有資料的地方和類別';
+      await inTime(d.ready,7000).catch(()=>{});
     }
+    if(!d.p)d.p=info(d.f.properties,d.id);
+    outline(d.g);theme=T[d.theme]?d.theme:sureTheme(d.p);
     const hit=d.hit;quick=true;
     if(hit){
       const bb=hit.boundingbox?.map(Number);
@@ -753,16 +783,16 @@ const short=n=>(n||'').replace(/(特別行政區|自治區|自治州|共和國|�
 async function nearby(p,kz,ke,extra=''){
   const uniq=a=>[...new Map(a.map(x=>[x.fullurl,x])).values()];
   const has=(x,n)=>(x.title+' '+(x.extract||'')).toLowerCase().includes(n.toLowerCase());
-  const levels=[[p.name,p.en]];if(p.country&&p.country!==p.name)levels.push([p.country,null]);
+  let asked=0,failed=0;const levels=[[p.name,p.en]];if(p.country&&p.country!==p.name)levels.push([p.country,null]);
   for(const [i,[n,en]] of levels.entries()){
     const k=short(n);let out=[];
-    const ask=(l,name,ws)=>Promise.all([...new Set(ws)].map(w=>inTime(wiki(l,`"${name}" ${w}`,6),5000).catch(()=>[]))).then(r=>uniq(r.flat().filter(x=>has(x,name))));
+    const ask=(l,name,ws)=>Promise.all([...new Set(ws)].map(w=>(asked++,inTime(wiki(l,`"${name}" ${w}`,6),5000).catch(()=>{failed++;return[]})))).then(r=>uniq(r.flat().filter(x=>has(x,name))));
     const enP=en&&ask('en',en,[ke,ke.split(' ')[0]]);out=await ask(MY,k,[`${kz} ${extra}`.trim(),...kz.split(' ')]);
     if(!out.length&&en)out=await enP;
     out.slice(0,4).forEach(txEarly);
     if(out.length)return{list:out.slice(0,4),note:i?n:'',noteTip:i?'沒有找到這個地點的條目，以下改用上一層地區':''};
   }
-  return{list:[],note:''};
+  return{list:[],note:'',bad:asked>0&&failed===asked};
 }
 async function photos(en,ke){
   for(const w of [ke,ke.split(' ')[0]]){
@@ -940,7 +970,7 @@ async function show(p){
   if(id!==seq)return;
   const tv=t.value,arts=(a.value?.list||[]).filter(x=>onTopic(theme,x)),imgs=(b.value||[]).slice(0,8),top=tv?.list[0]||arts[0];
   const src=imgs[0]?.thumburl||top?.thumbnail?.source;if(src){$('#thumb').src=src;$('#thumb').hidden=false}
-  $('#sum').textContent=top?(top.extract||'').slice(0,90)+'…':'沒有找到條目，請換個分類。';
+  $('#sum').textContent=top?(top.extract||'').slice(0,90)+'…':a.value?.bad?'資料暫時連不上，請稍後再點一次。':'沒有找到條目，請換個分類。';
   const art=artHTML;if(foreign(top))top.isTop=id;
   const pic=i=>`<a href="${esc(i.descriptionurl)}" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="${esc(i.thumburl)}" alt="${esc(i.title)}" title="${esc(i.title)}"></a>`;
   const lsec=v=>{if(!v)return'';const n=(()=>{try{return new Intl.DisplayNames([MYT],{type:'language'}).of(v.lang)}catch{return v.lang}})();
@@ -1259,6 +1289,7 @@ async function painters(p){
   if(!box.isConnected)return;
   if(!list?.length){box.innerHTML=title()+`<p class="shot"><span class="ui">${list?'沒有找到這個國家的畫家資料。':'畫家資料暫時連不上，請稍後再點一次這個地區。'}</span></p>`;return}
   const q=x=>(x.en||x.name)+' painting';
+  if(/^(沒有找到條目|資料暫時連不上)/.test($('#sum').textContent)){$('#sum').textContent=list.slice(0,4).map(x=>x.name).join('、')+'…';if(current)current.sum=$('#sum').textContent}
   box.innerHTML=title()+list.map((x,i)=>`<div class="artist"><p><a target="_blank" rel="noopener" href="${esc(x.url)}"><b>${esc(x.name)}</b></a>${x.en&&x.en!==x.name?` <small>${esc(x.en)}</small>`:''} <small>${esc(x.years)}</small></p>${x.intro?`<p>${x.il&&x.il.split('-')[0]!==MY?`<span data-short="${esc(x.il)}">${esc(x.intro)}</span>`:`<span class="ui">${esc(x.intro)}</span>`}</p>`:''}<div class="grid" data-a="${i}"></div><p class="shot"><a target="_blank" rel="noopener" href="${esc(gq(q(x)))}"><span class="ui">看更多作品</span></a></p></div>`).join('')
     +'<p class="shot"><span class="ui">圖片是共享資源上自由授權的作品與相關照片，點圖可看出處。近代畫家的作品多半仍有版權，可能沒有圖。</span></p>';
   txFill(box);
@@ -1550,6 +1581,7 @@ async function films(p){
   if(built)list=built;else if(nat)try{list=await filmTop(nat.WIKIDATAID)}catch{}
   if(!box.isConnected)return;
   if(!list?.length){box.innerHTML=`<span class="ui">${list?'沒有找到這個國家出品的電影資料。':'電影資料暫時連不上，請稍後再點一次這個地區。'}</span>`;st.innerHTML='';return}
+  if(/^(沒有找到條目|資料暫時連不上)/.test($('#sum').textContent)){$('#sum').textContent=list.slice(0,4).map(x=>x.name).join('、')+'…';if(current)current.sum=$('#sum').textContent}
   box.innerHTML='<ol class="fl">'+list.map(x=>`<li><a target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.name)}</a>${x.en&&x.en!==x.name?` <small>${esc(x.en)}</small>`:''}${x.year?` <small>${x.year}</small>`:''} <a class="fs" target="_blank" rel="noopener" href="${esc(gq(`${x.en||x.name} ${x.year} film still`))}"><span class="ui">找劇照</span></a></li>`).join('')+`</ol><p class="shot"><span class="ui">${built?'內建的經典與熱門推薦，順序不代表票房或評分。':'只列該國自己出品的電影，不含跨國合拍，依維基百科收錄的語言版本數排名。'}</span></p>`;
   st.innerHTML='<p class="shot"><span class="ui">尋找自由授權的劇照</span></p>';
   const got=(await Promise.all(list.map(async x0=>{const b=x0.en;if(!b)return;
@@ -2523,20 +2555,25 @@ async function change(){
 
 // ---- 抽籤 ----
 let rnde=true;try{rnde=localStorage.getItem('atlas-dice-era')!=='0'}catch{}
-let rolling=false;
+let rolling=false,drawT=0;
+// 抽一個地方；類別等到那個地方查過、確定有資料才決定（drawT 是第幾次嘗試）
+async function rollTo(t,n){
+  if(hist(t))await townP;
+  const tn=towns.filter(x=>x.old);if(hist(t)&&tn.length&&Math.random()<.55){drawT=n;goTown(pick(tn),1300);return}
+  if(hist(t)){await regP;if(regs.length&&Math.random()<.5){drawT=n;goReg(pick(regs),null,1300);return}}
+  const good=feats.filter(f=>hist(t)?f.n&&(polOf(f.n)||f.a>8):biggest(f.mp)[0]>12),f=pick(good.length?good:feats),q=biggest(f.mp)[1];
+  if(hist(t))drawT=n;go(f,randPoint({type:'Polygon',coordinates:q})||inner(q),1400);
+}
 function dice(){
   if(rolling)return true;
   let t=st;if(rnde){const k=Math.random();t=k<.28?null:pick(STAGES.filter(s=>k<.78?hist(s):!hist(s)))}
   if(!t){if(st)off();return false}
-  rolling=true;stop();want=null;{const a=Object.keys(T).filter(k=>cat(k,t));if(a.length)theme=pick(a)}
+  rolling=true;stop();want=null;if(!hist(t)){const a=Object.keys(T).filter(k=>cat(k,t));if(a.length)theme=pick(a)}else if(!cat(theme,t))theme=Object.keys(T).find(k=>cat(k,t))||theme;
   (async()=>{try{
     if(st!==t){$('#name').textContent='抽籤中';$('#sum').innerHTML=`<span class="ui">正在前往</span> ${esc(t.when)}`;await set(t.id,true)}
     legend();quick=true;
     if(!feats.length||t.g==='cos'||t.g==='ear'){const ll=[t.g==='cos'?100:Math.random()*300-150,t.g==='cos'?20:Math.random()*80-40];pin.setLngLat(ll).addTo(map);map.flyTo({center:ll,zoom:innerWidth<560?.9:2,duration:1200});show({ll,eraP:t.id});return}
-    const tn=towns.filter(x=>x.old);if(hist(t)&&tn.length&&Math.random()<.55){goTown(pick(tn),1300);return}
-    if(hist(t)){await regP;if(regs.length&&Math.random()<.5){goReg(pick(regs),null,1300);return}}
-    const good=feats.filter(f=>hist(t)?f.n&&(polOf(f.n)||f.a>8):biggest(f.mp)[0]>12),f=pick(good.length?good:feats),q=biggest(f.mp)[1];
-    go(f,randPoint({type:'Polygon',coordinates:q})||inner(q),1400);
+    await rollTo(t,1)
   }finally{rolling=false}})();
   return true;
 }
@@ -2582,8 +2619,9 @@ async function museum(cc,q,s){ // 大都會博物館：依年代與地區找文�
 const MQ={服飾:'textile',建築:'architecture',象徵:'ornament',傳說:'deity',神秘學:'amulet',畫家:'painting',節慶:'ritual',哲學:'portrait',書籍作者:'manuscript'};
 const CREA={cos:['傳說'],ear:['傳說']};
 const MYTHS=[['盤古開天','Pangu','混沌如雞蛋，盤古劈開天地。'],['巴比倫創世史詩','Enūma Eliš','馬爾杜克以海洋女神的身體造天地。'],['金倫加鴻溝','Ginnungagap','北歐神話中冰與火之間的虛空。'],['歐律諾墨與卡俄斯','Chaos (cosmogony)','希臘神話從混沌開始。'],['天父與地母','Rangi and Papa','毛利神話中被孩子推開的父母。'],['梵天之卵','Hiranyagarbha','印度神話裡孕育宇宙的金卵。']];
+const eraQ=k=>k==='電影場景構圖'?['電影','film cinema history','']:[T[k][0].replace(/傳統|文化|網路/g,''),T[k][1],''],okArt=x=>x.extract&&!/^(list|index|outline) of/i.test(x.title);
 async function showEra(p){
-  const s=st,id=++seq,role=$('#role').value,where0=p;favOpen=null;hlHide();
+  const s=st,id=++seq,role=$('#role').value,where0=p,dr=drawT;drawT=0;favOpen=null;hlHide();
   let ll=p.eraP?p.ll:(()=>{const c=pin.getLngLat();return c?[c.lng,c.lat]:null})();
   let f=null,lost='';
   if(s.g==='deep'&&!p.eraP&&p.cc){ // 由現在的國家找它當時的位置
@@ -2606,13 +2644,26 @@ async function showEra(p){
   const now=s.g==='deep'?(data?.p?.[f?.pid]||[]).map(cname).filter(Boolean).join('、'):m?SN(info(m,'c').name):'';
   if(s.g==='deep'){if(cc)setHome(p,p.cc&&home?.cc===cc&&home.ll||cen(cc),cc)}else if(hist(s)&&ll)setHome(p,ll,cc);
   const en=pol?.en||f?.n||'',P={name:sp&&land!==name?land+'・'+name:name,en,pol};
+  const base=en||m?.NAME||'',zn=pol?pol.zh.replace(/（.*）/,''):f?.n&&CJKR.test(name)?name:'';
+  const W=(l,q)=>inTime(wiki(l,q,5),8000),lo=x=>(x||'').toLowerCase();
+  const ask=(z,e)=>{const w=lo(base.split(' ')[0]);return[MY==='zh'&&zn&&W('zh',`"${zn}" ${z}`).then(a=>a.filter(x=>(x.title+x.extract).includes(zn))),base&&W('en',`"${base.replace(/ \(.*/,'')}" ${e}`).then(a=>a.filter(x=>lo(x.title+' '+x.extract).includes(w)))].filter(Boolean)};
+  const GENERIC=/^(new|old|san|los|rio|st|saint|fort|great|early|medieval|roman|ancient|classical|northern|western|ottoman|kingdom|republic|emirate|principality|baroque|renaissance|colonial|soviet|imperial|city|round|temple|the|of|de|la|el|al|unified|greco)$/i,tk=sp?(sp.en.split(/[\s-]+/).find(x=>x.length>2&&!GENERIC.test(x))||sp.key):'';
+  const askT=(z,e)=>{const zt=sp.zh.replace(/（.*）/,'').replace(/^.*與首都$/,'君士坦丁堡').split('與')[0],k=lo(tk);
+    return[MY==='zh'&&W('zh',`"${zt}" ${z}`).then(a=>a.filter(x=>(x.title+x.extract).includes(zt))),W('en',`${sp.en} ${e}`).then(a=>a.filter(x=>lo(x.title+' '+x.extract).includes(k)))].filter(Boolean)};
+  if(dr&&hist(s)){
+    $('#thumb').hidden=true;$('#name').textContent=name;$('#sum').innerHTML='<span class="ui">正在找這裡有資料的類別</span>';$('#tags').innerHTML=`<span class="tag"><span class="ui">${esc(s.when)}</span></span>`;$('#body').innerHTML=bookLoader();
+    const t=await drawTheme(Object.keys(T).filter(k=>cat(k,s)),async k=>{const [z,x]=eraQ(k),r=await Promise.allSettled([...(sp?askT(z,x):[]),...ask(z,x)]);return r.some(v=>v.value?.some(okArt))?1:r.length&&r.every(v=>v.status==='rejected')?-1:0});
+    if(id!==seq||st!==s)return;
+    if(!t&&dr<4){rollTo(s,dr+1);return} // 這個地方每一類都沒有資料：換一個地方
+    if(t)theme=t;
+  }
   place=st?{...where0,ll,name,eraP:s.id,town:tw?.id,reg:tw?undefined:rg?.i,snap:0}:where0;current=null;$('#save').disabled=true;pin.getElement().innerHTML=icon(color(theme));legend();
   $('#thumb').hidden=true;$('#name').textContent=name;$('#sum').textContent=(tw?.d||rg?.d?tw?.d||rg.d:pol?({服飾:pol.wear,建築:pol.build}[theme]||pol.faith):lost||s.note).slice(0,90);
   $('#tags').innerHTML=[theme,sp&&land!==name?land:'',tw&&rg?rg.name:'',s.n,s.when,role].filter(Boolean).map(t=>`<span class="tag"><span class="ui">${esc(t)}</span></span>`).join('');
   if(!sp&&f?.n&&MY==='zh'&&!pol&&name===f.n&&!CJKR.test(name))tr(name,MYT,'en').then(t=>{if(id===seq&&t){$('#name').textContent=t;const h=$('#eraT');if(h)h.textContent=t}}).catch(()=>{});
   const chr=sheet(P,role);
   const h=[`<h2><span id="eraT">${esc(name)}</span>・<span class="ui">${esc(theme)}</span></h2><div class="ewhen"><b class="ui">${esc(s.when)}</b> <span class="ui">${esc(s.n)}</span>${sp&&land!==name?`<br><span class="ui">所在的國家或地區</span>：${esc(land)}`:''}${tw&&rg?`<br><span class="ui">所在的地方</span>：${esc(rg.name)}（<span class="ui">${esc(rg.unit)}</span>）`:rg?`<br><span class="ui">地方單位</span>：<span class="ui">${esc(rg.unit)}</span>`:''}${tw?.p>=1000?`<br><span class="ui">估計人口</span>：${MY==='zh'?(tw.p>=1e4?`約 ${+(tw.p/1e4).toFixed(tw.p<1e5?1:0)} 萬人`:`約 ${Math.round(tw.p/100)*100} 人`):'~'+(Math.round(tw.p/100)*100).toLocaleString()}`:''}${now?`<br><span class="ui">現在的位置</span>：${esc(now)}${tw&&tw.now&&tw.now!==now&&MY==='zh'?' '+esc(tw.now):''}`:''}</div>${lost?`<p><span class="ui">${esc(lost)}</span></p>`:''}${sp?`<p class="twd"><span class="ui">${esc(sp.d||'這座城當時已經存在，但當時的名稱還沒有整理，這裡用現在的名字。')}</span></p>${tw&&rg?`<p><b>${esc(rg.name)}</b>：<span class="ui">${esc(rg.d)}</span></p>`:''}`:''}<p><span class="ui">${esc(s.note)}</span></p>`];
-  const links=[];const [kz,ke,tipO]=theme==='電影場景構圖'?['電影','film cinema history','']:[T[theme][0].replace(/傳統|文化|網路/g,''),T[theme][1],''];
+  const links=[];const [kz,ke,tipO]=eraQ(theme);
   if(hist(s)){
     if(pol){const R=[['服飾',pol.wear],['建築',pol.build],['信仰與傳說',pol.faith],['當時的人',pol.jobs.join('、')]],k={服飾:0,建築:1,傳說:2,神秘學:2,節慶:2,哲學:2,象徵:2,禁忌:2}[theme];if(k)R.unshift(...R.splice(k,1));
       h.push(`<h3>${sp&&land!==name?`${esc(land)}<span class="ui">的生活</span>`:'<span class="ui">這個時代的這裡</span>'}</h3><div class="etab">${R.map(r=>row(...r)).join('')}</div>`);links.push({title:`${land}（${s.when}）`,url:wfind('en',pol.en),text:R.map(r=>r.join('：')).join(' ')})}
@@ -2650,10 +2701,7 @@ async function showEra(p){
     return;
   }
   // 即時查找：主題、身分、文物、圖片同時進行
-  const base=en||m?.NAME||'',zn=pol?pol.zh.replace(/（.*）/,''):f?.n&&CJKR.test(name)?name:'';
-  const uniq=a=>[...new Map(a.map(x=>[x.fullurl,x])).values()],good=x=>x.extract&&!/^(list|index|outline) of/i.test(x.title);
-  const W=(l,q)=>inTime(wiki(l,q,5),8000),lo=x=>(x||'').toLowerCase();
-  const ask=(z,e)=>{const w=lo(base.split(' ')[0]);return[MY==='zh'&&zn&&W('zh',`"${zn}" ${z}`).then(a=>a.filter(x=>(x.title+x.extract).includes(zn))),base&&W('en',`"${base.replace(/ \(.*/,'')}" ${e}`).then(a=>a.filter(x=>lo(x.title+' '+x.extract).includes(w)))].filter(Boolean)};
+  const uniq=a=>[...new Map(a.map(x=>[x.fullurl,x])).values()],good=okArt;
   // first：這個地方自己的條目；more：整個國家的條目，前面不夠才補。全部同時查，先到先顯示
   const fill=(sel,first,more,n,none)=>{const all=[...first,...more],got=all.map(()=>null),t0=performance.now();let left=all.length,bad=0;
     const draw=()=>{const b=$(sel);if(!alive()||!b)return;const own=got.slice(0,first.length),wait=own.some(x=>!x)&&performance.now()-t0<1500;
@@ -2668,9 +2716,6 @@ async function showEra(p){
     if(!left){draw();return}
     all.forEach((pr,i)=>pr.then(a=>{got[i]=a.filter(good);if(i<first.length)got[i].slice(0,n).forEach(txEarly)},()=>{got[i]=[];bad++}).then(()=>{left--;draw()}));if(first.length&&more.length)setTimeout(draw,1550)};
   // 城鎮自己的條目，主題也先找這座城，不夠再用國家補
-  const GENERIC=/^(new|old|san|los|rio|st|saint|fort|great|early|medieval|roman|ancient|classical|northern|western|ottoman|kingdom|republic|emirate|principality|baroque|renaissance|colonial|soviet|imperial|city|round|temple|the|of|de|la|el|al|unified|greco)$/i,tk=sp?(sp.en.split(/[\s-]+/).find(x=>x.length>2&&!GENERIC.test(x))||sp.key):'';
-  const askT=(z,e)=>{const zt=sp.zh.replace(/（.*）/,'').replace(/^.*與首都$/,'君士坦丁堡').split('與')[0],k=lo(tk);
-    return[MY==='zh'&&W('zh',`"${zt}" ${z}`).then(a=>a.filter(x=>(x.title+x.extract).includes(zt))),W('en',`${sp.en} ${e}`).then(a=>a.filter(x=>lo(x.title+' '+x.extract).includes(k)))].filter(Boolean)};
   if(sp)fill('#eraC',askT(rg&&!tw?'文化':'歷史',rg&&!tw?'culture':'history'),[],3,'沒有找到這裡的條目，可以用下面的連結再找。');
   fill('#eraA',sp?askT(kz,ke):ask(kz,ke),sp?ask(kz,ke):[],4,'沒有找到直接相關的條目，可以用下面的連結再找。');
   if(role)fill('#eraR',ask(RZH[role],REN[role]),[],3,'沒有找到這個身分的條目。');
